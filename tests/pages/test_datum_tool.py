@@ -1,6 +1,8 @@
 import pytest
 from tests.pages import create_ctx
 
+TEXT_DESCRIPTOR = "wsh(multi(1,xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB/1/0/*,xpub69H7F5d8KSRgmmdJg2KhpAK8SR3DjMwAdkxj3ZuxV27CprR9LgpeyGmXUbC6wb7ERfvrnKZjXoUmmDznezpbZb7ap6r1D3tgFxHmwMkQTPH/0/0/*))#t2zpj2eu"
+
 
 @pytest.fixture
 def mock_file_operations(mocker):
@@ -658,6 +660,125 @@ def test_datumtool_view_qr(m5stickv, mocker):
     page.datum = None
     page.view_qr()
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+def test_datumtool_view_qr_offers_bbqr_u_only_for_text(m5stickv, mocker):
+    """BBQr "U" is unicode text, it must not be offered for other bytes"""
+    from krux.pages import datum_tool
+    from krux.pages.datum_tool import DatumTool
+    from krux.bbqr import decode_bbqr
+    from krux.qr import FORMAT_BBQR
+
+    not_text = b"\x04DESC\x14\x00\x00\x01" + bytes(range(128, 256)) * 2
+
+    def offered_and_exported(contents, datum, choice):
+        """returns the labels view_qr offers and what `choice` exports"""
+        offered = []
+        exported = []
+
+        class FakeMenu:
+            def __init__(self, ctx, items, **kwargs):
+                self.labels = [label for label, _ in items]
+
+            def run_loop(self):
+                offered.extend(self.labels)
+                return self.labels.index(choice), None
+
+        mocker.patch.object(datum_tool, "Menu", FakeMenu)
+        mocker.patch.object(
+            DatumTool,
+            "display_qr_codes",
+            new=lambda self, data, qr_fmt, title=None: exported.extend([data, qr_fmt]),
+        )
+        page = DatumTool(create_ctx(mocker, []))
+        page.contents, page.title, page.datum = contents, "QR contents", datum
+        page.view_qr()
+        return offered, exported
+
+    for datum in ("DESC", "XPUB", "ADDR"):
+        # text is offered as BBQr U
+        offered, (bbqr, qr_fmt) = offered_and_exported(TEXT_DESCRIPTOR, datum, "BBQr U")
+        assert (qr_fmt, bbqr.file_type) == (FORMAT_BBQR, "U")
+        assert decode_bbqr({0: bbqr.payload}, bbqr.encoding, "U") == TEXT_DESCRIPTOR
+
+        # so is text as utf8 bytes, a scanner reads it as text
+        for text in (TEXT_DESCRIPTOR, TEXT_DESCRIPTOR + " é 日本"):
+            offered, (bbqr, qr_fmt) = offered_and_exported(
+                text.encode(), datum, "BBQr U"
+            )
+            assert (qr_fmt, bbqr.file_type) == (FORMAT_BBQR, "U")
+            assert decode_bbqr({0: bbqr.payload}, bbqr.encoding, "U") == text
+
+    # bytes that are not utf8 (ie: the descriptor once encrypted) are not:
+    # no scanner could decode them
+    with pytest.raises(UnicodeDecodeError):
+        not_text.decode()
+    for datum in ("DESC", "XPUB", "ADDR"):
+        offered, (ur, _) = offered_and_exported(not_text, datum, "UR bytes")
+        assert offered == ["Static", "Part M of N", "UR bytes"]
+        assert ur.type == "bytes"
+
+    # BBQr P is binary, it stays on offer for a psbt whatever its bytes
+    offered, (bbqr, qr_fmt) = offered_and_exported(not_text, "PSBT", "BBQr P")
+    assert offered == ["Static", "Part M of N", "BBQr P", "UR bytes"]
+    assert (qr_fmt, bbqr.file_type) == (FORMAT_BBQR, "P")
+    assert decode_bbqr({0: bbqr.payload}, bbqr.encoding, "P") == not_text
+
+
+def test_datumtool_encrypted_descriptor_is_not_offered_as_bbqr_u(m5stickv, mocker):
+    """Load a descriptor, encrypt it, export as QR: BBQr U is not offered"""
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+    from krux.pages.datum_tool import DatumTool
+    from krux.qr import FORMAT_UR
+    from tests.pages.test_encryption_ui import I_VECTOR
+
+    BTN_SEQUENCE = (
+        BUTTON_PAGE,  # to Convert Datum
+        BUTTON_ENTER,  # go Convert Datum
+        BUTTON_PAGE,  # to from utf8
+        BUTTON_ENTER,  # go from utf8
+        *([BUTTON_PAGE] * 6),  # to Encrypt
+        BUTTON_ENTER,  # go Encrypt
+        BUTTON_ENTER,  # enter key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+        BUTTON_ENTER,  # accept proposed iterations
+        BUTTON_ENTER,  # accept default mode
+        BUTTON_ENTER,  # confirm to add GCM cam entropy
+        BUTTON_PAGE_PREV,  # deny updating label
+        *([BUTTON_PAGE] * 6),  # to Done Converting
+        BUTTON_ENTER,  # go Done Converting
+        BUTTON_PAGE,  # to Convert Datum
+        BUTTON_PAGE,  # to QR Code
+        BUTTON_ENTER,  # go QR Code
+        BUTTON_PAGE,  # to Part M of N
+        BUTTON_PAGE,  # to UR bytes
+        BUTTON_ENTER,  # go UR bytes
+        BUTTON_PAGE_PREV,  # to Back
+        BUTTON_ENTER,  # go Back
+    )
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture",
+        mocker.MagicMock(return_value=I_VECTOR),
+    )
+    mocker.patch.object(DatumTool, "display_qr_codes")
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DatumTool(ctx)
+    page.contents, page.title = TEXT_DESCRIPTOR, "wallet.txt"
+    page.view_contents()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert isinstance(page.contents, bytes)
+    assert page.datum == "DESC"
+    assert page.title == "DESC KEF"
+    # the third QR format is UR bytes, so BBQr U was not offered before it
+    DatumTool.display_qr_codes.assert_called_once()
+    ur, qr_fmt = DatumTool.display_qr_codes.call_args.args
+    assert qr_fmt == FORMAT_UR
+    assert ur.type == "bytes"
 
 
 def test_datumtool_esc_on_save_sd(m5stickv, mocker, mock_file_operations):
