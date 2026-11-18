@@ -1112,6 +1112,109 @@ def test_datumtool_view_contents_multi_page(m5stickv, mocker):
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 
+@pytest.mark.parametrize(
+    "version_name, contents, reason",
+    [
+        # without padding marks, a trailing NUL could not be told from padding
+        ("AES-ECB", b"psbt\xff" + b"\x01" * 30 + b"\x00", "Cannot validate"),
+        ("AES-CBC", b"psbt\xff" + b"\x01" * 30 + b"\x00", "Cannot validate"),
+        # ECB would show which blocks repeat
+        ("AES-ECB", b"sixteen byte blk" * 3, "Duplicate blocks in ECB mode"),
+    ],
+)
+def test_datumtool_encrypt_with_unusable_version_asks_again(
+    m5stickv, mocker, version_name, contents, reason
+):
+    """Encrypt with a version that can't take these contents: told why,
+    and asked for the version again without typing the key again"""
+    from krux import kef
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+    from krux.pages.datum_tool import DatumTool
+    from krux.pages.encryption_ui import KEFEnvelope
+
+    names = [v["name"] for _, v in sorted(kef.VERSIONS.items())]
+    needs_iv = version_name == "AES-CBC"
+
+    BTN_SEQUENCE = (
+        [BUTTON_PAGE, BUTTON_ENTER]  # Convert Datum
+        + [BUTTON_PAGE_PREV] * 2  # to Encrypt
+        + [BUTTON_ENTER]  # go Encrypt
+        + [BUTTON_ENTER]  # type key
+        + [BUTTON_ENTER]  # key is "a"
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # go Go
+        + [BUTTON_ENTER]  # confirm key "a"
+        + [BUTTON_ENTER]  # accept default iterations
+        + [BUTTON_PAGE]  # decline default mode
+        + [BUTTON_PAGE] * names.index(version_name)  # to the version
+        + [BUTTON_ENTER]  # go version
+        + [BUTTON_ENTER] * needs_iv  # confirm to add cam entropy
+        + [BUTTON_PAGE]  # decline updating KEF ID
+        + [BUTTON_ENTER]  # asked again: accept default mode
+        + [BUTTON_ENTER] * needs_iv  # confirm to add cam entropy
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # still converting: Done Converting
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # go Back
+    )
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=b"\x11" * 32
+    )
+    input_key_ui = mocker.spy(KEFEnvelope, "input_key_ui")
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DatumTool(ctx)
+    page.title, page.contents = "tx.psbt", contents
+    page.view_contents()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    # told what went wrong, and why
+    ctx.display.flash_text.assert_called_once()
+    message = ctx.display.flash_text.call_args.args[0]
+    assert message.startswith("Failed to convert\n\n")
+    assert reason in message
+    # the key was typed once, and the default version encrypted the datum
+    assert input_key_ui.call_count == 1
+    label, version, iterations, payload = kef.unwrap(page.contents)
+    assert page.title == label.decode() + " KEF"
+    assert version == kef.suggest_versions(contents, version_name)[0]
+    assert kef.Cipher(b"a", label, iterations).decrypt(payload, version) == contents
+
+
+def test_datumtool_encrypt_error_keeps_datum(m5stickv, mocker):
+    """Any other encryption error (ie: a KEF ID too long for the envelope)
+    is told, and the datum is still loaded"""
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+    from krux.pages.datum_tool import DatumTool
+
+    BTN_SEQUENCE = (
+        [BUTTON_PAGE, BUTTON_ENTER]  # Convert Datum
+        + [BUTTON_PAGE_PREV] * 2  # to Encrypt
+        + [BUTTON_ENTER]  # go Encrypt
+        + [BUTTON_ENTER]  # type key
+        + [BUTTON_ENTER]  # key is "a"
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # go Go
+        + [BUTTON_ENTER]  # confirm key "a"
+        + [BUTTON_ENTER]  # accept default iterations
+        + [BUTTON_ENTER]  # accept default mode
+        + [BUTTON_ENTER]  # confirm to add cam entropy
+        + [BUTTON_PAGE]  # decline updating KEF ID
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # still converting: Done Converting
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # go Back
+    )
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=b"\x11" * 32
+    )
+    title = "a" * 249 + ".txt"
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DatumTool(ctx)
+    page.title, page.contents = title, b"\x01\x02" * 20
+    page.view_contents()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    ctx.display.flash_text.assert_called_once()
+    assert ctx.display.flash_text.call_args.args[0] == (
+        "Failed to convert\n\nInvalid ID"
+    )
+    assert page.contents == b"\x01\x02" * 20 and page.title == title
+
+
 def test_datumtool_view_contents_convert_failure(mocker, m5stickv):
     """Contents cannot always be converted (ie: mem-alloc-err); flash_error"""
     from krux.pages.datum_tool import DatumTool

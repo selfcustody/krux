@@ -1796,6 +1796,145 @@ def test_kefenvelope_seal_ui(m5stickv, mocker):
     )
 
 
+@pytest.mark.parametrize(
+    "outcome", ["sealed", "refused", "cancelled", "refused_then_cancelled"]
+)
+def test_kefenvelope_seal_ui_clears_key(m5stickv, mocker, outcome):
+    """The key typed is not kept, however sealing ends"""
+    from krux import kef
+    from krux.pages.encryption_ui import KEFEnvelope, OVERRIDE_VERSION
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    names = [
+        v["name"]
+        for _, v in sorted(kef.VERSIONS.items())
+        if isinstance(v, dict) and v["mode"] is not None
+    ]
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+    ]
+    if outcome.startswith("refused"):
+        BTN_SEQUENCE += [
+            BUTTON_PAGE,  # decline default mode
+            BUTTON_ENTER,  # select AES-ECB v1, the first version
+        ]
+    if outcome == "refused":
+        BTN_SEQUENCE += [BUTTON_ENTER]  # asked again: accept default mode
+    elif outcome == "refused_then_cancelled":
+        BTN_SEQUENCE += [
+            BUTTON_PAGE,  # asked again: decline default mode
+            *[BUTTON_PAGE] * names.index("AES-GCM"),  # to AES-GCM
+            BUTTON_ENTER,  # select AES-GCM
+            BUTTON_PAGE,  # decline GCM cam entropy
+        ]
+    else:
+        BTN_SEQUENCE += [
+            BUTTON_ENTER,  # accept default mode
+            # GCM cam entropy
+            BUTTON_PAGE if outcome == "cancelled" else BUTTON_ENTER,
+        ]
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=I_VECTOR
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = KEFEnvelope(ctx)
+    page.label = "my ID"
+    input_key_ui = mocker.spy(page, "input_key_ui")
+
+    plaintext = b"sixteen byte blk" * 3 if outcome.startswith("refused") else b"plain"
+    sealed = page.seal_ui(plaintext, overrides=[OVERRIDE_VERSION])
+    assert (sealed is None) == outcome.endswith("cancelled")
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert input_key_ui.call_count == 1
+    assert input_key_ui.spy_return is True  # a key was typed
+    assert page._KEFEnvelope__key is None
+    assert page._KEFEnvelope__iv is None
+
+
+def test_kefenvelope_seal_ui_refused_version_asks_again(m5stickv, mocker):
+    """A version picked by hand that can't take the plaintext is told, and the
+    version is asked again with the same key and ID"""
+    from krux import kef
+    from krux.pages.encryption_ui import KEFEnvelope, OVERRIDE_VERSION
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+        BUTTON_PAGE,  # decline default mode
+        BUTTON_ENTER,  # select AES-ECB v1, the first version
+        BUTTON_ENTER,  # asked again: accept default mode, AES-ECB
+    ]
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = KEFEnvelope(ctx)
+    page.label = "my ID"
+    plaintext = b"sixteen byte blk" * 3
+    sealed = page.seal_ui(plaintext, overrides=[OVERRIDE_VERSION])
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    ctx.display.flash_text.assert_called_once()
+    assert ctx.display.flash_text.call_args.args[0] == (
+        "Failed to convert\n\nDuplicate blocks in ECB mode"
+    )
+    label, version, iterations, payload = kef.unwrap(sealed)
+    assert (
+        label == b"my ID" and version == kef.suggest_versions(plaintext, "AES-ECB")[0]
+    )
+    cipher = kef.Cipher(b"a", label, iterations)
+    assert cipher.decrypt(payload, version) == plaintext
+
+
+def test_kefenvelope_seal_ui_refused_version_drops_its_iv(m5stickv, mocker):
+    """After a version with an IV is refused, a version without one is not
+    given the old IV"""
+    from krux import kef
+    from krux.pages.encryption_ui import KEFEnvelope, OVERRIDE_VERSION
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    plaintext = b"psbt\xff" + b"\x01" * 30 + b"\x00"
+    names = [
+        v["name"]
+        for _, v in sorted(kef.VERSIONS.items())
+        if isinstance(v, dict) and v["mode"] is not None
+    ]
+    ecb = kef.suggest_versions(plaintext, "AES-ECB")[0]
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+        BUTTON_PAGE,  # decline default mode
+        *[BUTTON_PAGE] * names.index("AES-CBC"),  # to AES-CBC
+        BUTTON_ENTER,  # select AES-CBC
+        BUTTON_ENTER,  # add cam entropy
+        BUTTON_PAGE,  # asked again: decline default mode
+        *[BUTTON_PAGE] * names.index(kef.VERSIONS[ecb]["name"]),  # to it
+        BUTTON_ENTER,  # select it
+    ]
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=I_VECTOR
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = KEFEnvelope(ctx)
+    page.label = "my ID"
+    sealed = page.seal_ui(plaintext, overrides=[OVERRIDE_VERSION])
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    ctx.display.flash_text.assert_called_once()
+    label, version, iterations, payload = kef.unwrap(sealed)
+    assert version == ecb
+    assert kef.Cipher(b"a", label, iterations).decrypt(payload, version) == plaintext
+
+
 def test_kefenvelope_unseal_ui(m5stickv, mocker):
     from krux.pages.encryption_ui import KEFEnvelope
     from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
