@@ -349,30 +349,33 @@ class KEFEnvelope(Page):
             overrides = []
         if self.ciphertext:
             raise ValueError("KEF Envelope already sealed")
-        if not (self.__key or self.input_key_ui()):
-            return None
-        if overrides:
-            if OVERRIDE_ITERATIONS in overrides and not self.input_iterations_ui():
+        try:
+            if not (self.__key or self.input_key_ui()):
                 return None
-            if OVERRIDE_VERSION in overrides and not self.input_version_ui():
-                return None
-            if OVERRIDE_MODE in overrides and not self.input_mode_ui():
-                return None
-        if self.iv_len:
-            if not (self.__iv or self.input_iv_ui()):
-                return None
-        if OVERRIDE_LABEL in overrides or not self.label:
-            self.input_label_ui(self.label, dflt_label_prompt, dflt_label_affirm)
-        if self.version is None:
-            self.version = kef.suggest_versions(plaintext, self.mode_name)[0]
-            self.version_name = kef.VERSIONS[self.version]["name"]
-        self.ctx.display.clear()
-        self.ctx.display.draw_centered_text(t("Processing…"))
-        cipher = kef.Cipher(self.__key, self.label, self.iterations)
-        self.ciphertext = cipher.encrypt(plaintext, self.version, self.__iv)
-        self.__key = None
-        self.__iv = None
-        return kef.wrap(self.label, self.version, self.iterations, self.ciphertext)
+            if overrides:
+                if OVERRIDE_ITERATIONS in overrides and not self.input_iterations_ui():
+                    return None
+                if OVERRIDE_VERSION in overrides and not self.input_version_ui():
+                    return None
+                if OVERRIDE_MODE in overrides and not self.input_mode_ui():
+                    return None
+            if self.iv_len:
+                if not (self.__iv or self.input_iv_ui()):
+                    return None
+            if OVERRIDE_LABEL in overrides or not self.label:
+                self.input_label_ui(self.label, dflt_label_prompt, dflt_label_affirm)
+            if self.version is None:
+                self.version = kef.suggest_versions(plaintext, self.mode_name)[0]
+                self.version_name = kef.VERSIONS[self.version]["name"]
+            self.ctx.display.clear()
+            self.ctx.display.draw_centered_text(t("Processing…"))
+            cipher = kef.Cipher(self.__key, self.label, self.iterations)
+            self.ciphertext = cipher.encrypt(plaintext, self.version, self.__iv)
+            return kef.wrap(self.label, self.version, self.iterations, self.ciphertext)
+        finally:
+            # also when the user cancels or the version refuses the plaintext
+            self.__key = None
+            self.__iv = None
 
     def unseal_ui(self, kef_envelope=None, prompt_decrypt=True, display_plain=False):
         """implements ui to allow user to unseal a plaintext from a sealed KEF envelope"""
