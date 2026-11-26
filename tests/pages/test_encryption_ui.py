@@ -849,6 +849,36 @@ def test_load_encrypted_mnemonic_shares_failed_attempts_backoff(m5stickv, mocker
     assert KEFEnvelope._failed_attempts == 0
 
 
+def test_load_encrypted_mnemonic_wrong_encrypted_key(m5stickv, mocker):
+    # A key given as a KEF envelope that fails to decrypt says "Failed to
+    # decrypt" and stops, instead of "Key was not provided"
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.encryption_ui import LoadEncryptedMnemonic
+
+    BTN_SEQUENCE = (
+        BUTTON_PAGE,  # to ecbID
+        BUTTON_ENTER,  # load ecbID
+        BUTTON_PAGE,  # to Back
+        BUTTON_ENTER,  # leave
+    )
+    mocker.patch(
+        "krux.pages.encryption_ui.EncryptionKey.encryption_key",
+        side_effect=KeyError("Failed to decrypt"),
+    )
+    decrypt = mocker.patch("krux.encryption.MnemonicStorage.decrypt")
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = LoadEncryptedMnemonic(ctx)
+    mocker.spy(page, "_load_encrypted_mnemonic")
+    mocker.spy(page, "flash_error")
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data=SEEDS_JSON)):
+        assert page.load_from_storage() == MENU_CONTINUE
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    page._load_encrypted_mnemonic.assert_called_once_with("ecbID")
+    page.flash_error.assert_called_once_with("Failed to decrypt")
+    decrypt.assert_not_called()
+
+
 def test_decrypt_kef_offers_decrypt_ui_appropriately(m5stickv, mocker):
     """
     Intention here is to verify that KEFEnvelope class is instantiated
