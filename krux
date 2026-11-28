@@ -266,7 +266,7 @@ elif [ "$1" == "build-release" ]; then
     declare $(grep -m 1 version pyproject.toml | sed 's/ *= */=/g' | sed 's/"//g')
 
     release_dir="krux-v$version"
-    mkdir -p $release_dir
+    mkdir -p $release_dir build
 
     cd build
     if [ ! -f "ktool-linux" ]; then
