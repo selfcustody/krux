@@ -1,8 +1,7 @@
-You can install Krux in four different ways:
+You can install Krux in three different ways:
 
 - [:material-package-variant: Using Krux-Installer GUI application](../installing/from-gui/index.md)
 - [:material-console: From pre-built official release](../installing/from-pre-built-release.md)
-- [:material-console: From pre-built test (beta) release](../installing/from-test-release.md)
 - [:material-console: From source](../installing/from-source.md)
 
 ### Requirements
