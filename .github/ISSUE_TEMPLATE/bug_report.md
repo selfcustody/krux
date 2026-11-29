@@ -21,4 +21,3 @@ assignees: ''
 
 **Version affected**
 - [ ] Official release (selfcustody/krux): vXX.YY.Z <!-- Specify the version! -->
-- [ ] Beta release (odudex/krux_binaries): vXX.YY.Z-betaWW <!-- Specify the version! -->
