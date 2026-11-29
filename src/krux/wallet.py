@@ -21,10 +21,11 @@
 
 from embit.descriptor.descriptor import Descriptor
 from embit.descriptor.arguments import Key
+from embit.descriptor.errors import DescriptorError
 from embit.networks import NETWORKS
-from .krux_settings import t
-from .qr import FORMAT_BBQR, FORMAT_NONE
-from .key import (
+from krux.krux_settings import t
+from krux.qr import FORMAT_BBQR, FORMAT_NONE
+from krux.key import (
     P2PKH,
     P2SH,
     P2SH_P2WPKH,
@@ -300,7 +301,7 @@ class Wallet:
     def wallet_qr(self):
         """Returns the original wallet data and qr format for display back as a QR code"""
         if self.wallet_qr_format == FORMAT_BBQR:
-            from .bbqr import encode_bbqr
+            from krux.bbqr import encode_bbqr
 
             wallet_data = (
                 self.wallet_data.encode("utf-8")
@@ -410,11 +411,10 @@ def parse_key_value_file(wallet_data):
                 ("wsh(sortedmulti(%d," % m) + ",".join(keys) + "))"
             )
 
-        label = (
-            key_vals[key_vals.index("Name") + 1]
-            if key_vals.index("Name") >= 0
-            else None
-        )
+        try:
+            label = key_vals[key_vals.index("Name") + 1]
+        except ValueError:
+            label = t("%d of %d multisig") % (m, n)
         return descriptor, label
     return None, None
 
@@ -457,6 +457,8 @@ def parse_wallet(wallet_data):
             label = wallet_json["label"] if "label" in wallet_json else None
             return descriptor, label
         raise KeyError('"descriptor" key not found in JSON')
+    except DescriptorError:
+        raise
     except KeyError:
         raise ValueError("invalid wallet format")
     except Exception:
@@ -479,6 +481,8 @@ def parse_wallet(wallet_data):
     try:
         descriptor = Descriptor.from_string(wallet_data.strip())
         return descriptor, None
+    except DescriptorError:
+        raise
     except Exception:
         # Untrusted input: not a bare descriptor either; fall through to the
         # final raise.
@@ -542,7 +546,7 @@ def is_double_mnemonic(mnemonic: str):
 
     words = mnemonic.split(" ")
     if len(words) > 12:
-        from .bip39 import k_mnemonic_is_valid
+        from krux.bip39 import k_mnemonic_is_valid
 
         if (
             k_mnemonic_is_valid(" ".join(words[:12]))

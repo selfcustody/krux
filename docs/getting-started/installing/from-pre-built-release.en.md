@@ -51,9 +51,14 @@ Connect the device to your computer via USB (for Maix Amigo, make sure you’re 
 ./ktool -B goE -b 1500000 maixpy_DEVICE/kboot.kfpkg
 ```
 
-For `dock`, `wonder_mv`, `tzt` or `embed_fire` use the `-B dan` parameter:
+For `dock`, `wonder_mv` or `tzt` use the `-B dan` parameter:
 ```bash
 ./ktool -B dan -b 1500000 maixpy_DEVICE/kboot.kfpkg
+```
+
+For `embed_fire` use the `-B dan` parameter and `-b 400000` (maximum supported baud rate):
+```bash
+./ktool -B dan -b 400000 maixpy_embed_fire/kboot.kfpkg
 ```
 
 ----8<----

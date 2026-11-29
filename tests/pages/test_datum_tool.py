@@ -1,6 +1,5 @@
 import pytest
-from unittest.mock import patch
-from . import create_ctx
+from tests.pages import create_ctx
 
 
 @pytest.fixture
@@ -193,6 +192,65 @@ def test_detect_encodings(mocker, m5stickv):
         result = detect_encodings(input_str)
         assert isinstance(result, list)
         assert encoding in result
+
+
+def test_detect_encodings_base32_must_encode_back(mocker, m5stickv):
+    """Text is base32 only if decoding then encoding it gives the same text"""
+    from krux.pages.datum_tool import detect_encodings
+    from krux.baseconv import base_decode, base_encode
+
+    # proper base32, with or without its padding
+    for text in ("MFRGG", "MFRGG===", "MFRGGZDF", "MFRGGZDFMY", "MFRGGZDFMY======"):
+        assert 32 in detect_encodings(text)
+        assert base_encode(base_decode(text, 32), 32) == text.rstrip("=")
+
+    # in the base32 alphabet and decodable, but with unused trailing bits set:
+    # encoding the result back gives another text
+    for text, encodes_back_as in (("AB", "AA"), ("BITCOIN", "BITCOII")):
+        assert base_encode(base_decode(text, 32), 32) == encodes_back_as
+        assert 32 not in detect_encodings(text)
+        # nothing is verified when asked not to
+        assert 32 in detect_encodings(text, verify=False)
+
+
+def test_base32_encodes_back_agrees_with_encoding_back(mocker, m5stickv):
+    """The check on the last character says what really encoding back says"""
+    from krux.pages.datum_tool import base32_encodes_back
+    from krux.baseconv import base_decode, base_encode
+
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+    def really_encodes_back(text):
+        try:
+            return base_encode(base_decode(text, 32), 32) == text
+        except ValueError:
+            # ie: a length no base32 text has
+            return False
+
+    # every text of 1 and 2 characters, then every last character on longer ones
+    texts = list(alphabet) + [a + b for a in alphabet for b in alphabet]
+    for start in ("MF", "MFR", "MFRG", "MFRGG", "MFRGGZ", "MFRGGZD", "MFRGGZDFM"):
+        texts.extend(start + last for last in alphabet)
+    assert len(texts) == 32 + 32 * 32 + 7 * 32
+
+    for text in texts:
+        assert base32_encodes_back(text) == really_encodes_back(text), text
+        # padding is left aside
+        assert base32_encodes_back(text + "===") == base32_encodes_back(text)
+
+    # proper base32 of every length encodes back
+    for size in range(1, 41):
+        text = base_encode(bytes(range(size)), 32)
+        assert base32_encodes_back(text)
+        assert base32_encodes_back(text + "=" * (-len(text) % 8))
+
+    # however long the padding is
+    assert base32_encodes_back("MY" + "=" * 70000)
+    assert not base32_encodes_back("MZ" + "=" * 70000)
+
+    # nothing but padding is not base32 text
+    assert not base32_encodes_back("")
+    assert not base32_encodes_back("====")
 
 
 def test_detect_encodings_no_verify(mocker, m5stickv):
@@ -830,6 +888,135 @@ def test_datumtool__decrypt_as_kef_envelope(m5stickv, mocker):
     assert page.decrypted == True
 
 
+def test_datumtool__decrypt_as_kef_envelope_wrong_key(m5stickv, mocker):
+    """A wrong key says "Failed to decrypt" and keeps the envelope loaded"""
+    from krux.pages.datum_tool import DatumTool
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    kef_a_hello_world = (
+        b'\x07key="a"\x05\x01\xa7Z\xe8Z\x99k\xee\xa9\x13N5\xc9\x96\xc14M\xcdK\x15Qi'
+    )
+    BTN_SEQUENCE = (
+        BUTTON_ENTER,  # confirm Decrypt
+        BUTTON_ENTER,  # go Enter Key
+        BUTTON_PAGE,  # to "b"
+        BUTTON_ENTER,  # go "b", the key is "a"
+        BUTTON_PAGE_PREV,  # to "a"
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_ENTER,  # go Go
+        BUTTON_ENTER,  # confirm key
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DatumTool(ctx)
+    page.contents, page.title = kef_a_hello_world, "QR Contents"
+    mocker.spy(page, "flash_error")
+    page._decrypt_as_kef_envelope()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    page.flash_error.assert_called_once_with("Failed to decrypt")
+    assert page.contents == kef_a_hello_world
+    assert page.title == "QR Contents"
+    assert page.decrypted == False
+
+
+def test_datumtoolmenu_scan_kef_wrong_key_keeps_datum(m5stickv, mocker):
+    """Scan a KEF envelope, give a wrong key: the envelope is still shown"""
+    from krux.pages.datum_tool import DatumToolMenu, DatumTool
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    kef_a_hello_world = (
+        b'\x07key="a"\x05\x01\xa7Z\xe8Z\x99k\xee\xa9\x13N5\xc9\x96\xc14M\xcdK\x15Qi'
+    )
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (kef_a_hello_world, 0)
+    )
+    shown = []
+    info_box = DatumTool._info_box
+
+    def spy_info_box(self, *args, **kwargs):
+        shown.append((self.title, self.contents))
+        return info_box(self, *args, **kwargs)
+
+    mocker.patch.object(DatumTool, "_info_box", spy_info_box)
+
+    BTN_SEQUENCE = (
+        BUTTON_ENTER,  # go Via Camera
+        BUTTON_ENTER,  # confirm Decrypt
+        BUTTON_ENTER,  # go Enter Key
+        BUTTON_PAGE,  # to "b"
+        BUTTON_ENTER,  # go "b", the key is "a"
+        BUTTON_PAGE_PREV,  # to "a"
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_ENTER,  # go Go
+        BUTTON_ENTER,  # confirm key
+        BUTTON_PAGE_PREV,  # in the datum's menu, to Back
+        BUTTON_ENTER,  # go Back
+        BUTTON_PAGE_PREV,  # in Datum Tool's menu, to Back
+        BUTTON_ENTER,  # go Back
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    DatumToolMenu(ctx).run()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    # told what went wrong, not shown a raw exception
+    ctx.display.flash_text.assert_called_once()
+    assert ctx.display.flash_text.call_args.args[0] == "Failed to decrypt"
+    texts = [str(c.args[0]) for c in ctx.display.draw_centered_text.call_args_list]
+    assert not [text for text in texts if "KeyError" in text]
+    # and the scanned envelope is still loaded
+    assert shown == [("QR Contents", kef_a_hello_world)]
+
+
+def test_datumtool_encrypt_with_emptied_iterations_keeps_datum(m5stickv, mocker):
+    """Encrypt, empty the PBKDF2 iterations field, Go: nothing is lost"""
+    from krux.pages.datum_tool import DatumTool
+    from krux.pages.encryption_ui import KEFEnvelope
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    some_bytes = b"These are bytes that won't fit on one-line."
+    digits = len(str(KEFEnvelope(create_ctx(mocker, [])).iterations))
+
+    BTN_SEQUENCE = (
+        [
+            BUTTON_PAGE,  # to Convert
+            BUTTON_ENTER,  # go Convert
+            BUTTON_PAGE_PREV,  # to Done Converting
+            BUTTON_PAGE_PREV,  # to Encrypt
+            BUTTON_ENTER,  # go Encrypt
+            BUTTON_ENTER,  # go Type Key
+            BUTTON_ENTER,  # go "a"
+            BUTTON_PAGE_PREV,  # to Go
+            BUTTON_ENTER,  # go Go
+            BUTTON_ENTER,  # confirm weak key "a"
+            BUTTON_PAGE_PREV,  # deny default key iterations
+            BUTTON_PAGE_PREV,  # back to Go
+            BUTTON_PAGE_PREV,  # back to ESC
+            BUTTON_PAGE_PREV,  # back to "<" delete
+        ]
+        + [BUTTON_ENTER] * digits  # remove every digit
+        + [
+            BUTTON_PAGE,  # forward to ESC
+            BUTTON_PAGE,  # forward to Go
+            BUTTON_ENTER,  # go Go with the field empty
+            BUTTON_PAGE_PREV,  # still converting: to Done Converting
+            BUTTON_ENTER,  # go Done Converting
+            BUTTON_PAGE_PREV,  # to Back
+            BUTTON_ENTER,  # go Back
+        ]
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DatumTool(ctx)
+    page.title = "title"
+    page.contents = some_bytes
+    page.view_contents()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    # not encrypted, and still loaded
+    assert page.contents == some_bytes
+    assert page.title == "title"
+
+
 def test_datumtool__build_options_menu(m5stickv, mocker):
     """With DatumTool already initialized, test ._build_options_menu()"""
     from krux.pages.datum_tool import DatumTool
@@ -867,10 +1054,10 @@ def test_datumtool__build_options_menu(m5stickv, mocker):
     page._analyze_contents()
     menu = page._build_options_menu(offer_convert=True, offer_show=False)
     assert ctx.input.wait_for_button.call_count == 0
+    # no "from base32": "DEADBEEF3456" would encode back as "DEADBEEF345Q"
     assert [name for name, func in menu] == [
         "from HEX",
         "shift case",
-        "from base32",
         "from base43",
         "from base64",
         "from utf8",
@@ -1055,6 +1242,46 @@ def test_datumtool_view_contents(m5stickv, mocker, mock_file_operations):
     page.contents = some_bytes
     page.view_contents()
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+def test_datumtool_undo_from_base32_restores_the_text(m5stickv, mocker):
+    """Whatever "from base32" is offered for, Undo gives the same text back"""
+    from krux.pages import MENU_EXIT, datum_tool
+    from krux.pages.datum_tool import DatumTool
+
+    def convert_and_undo(text):
+        """returns the Convert menus seen and the contents after each choice"""
+        choices = ["convert_begin", 32, "undo", MENU_EXIT]
+        menus, contents = [], []
+        page = DatumTool(create_ctx(mocker, []))
+        page.contents, page.title = text, "text"
+        mocker.patch.object(page, "_info_box", return_value=1)
+
+        def run_loop(self):
+            menus.append([label for label, _ in self.menu])
+            contents.append(page.contents)
+            choice = choices.pop(0)
+            if choice in (32, "undo"):
+                wanted = "from base32" if choice == 32 else "to base32 (Undo)"
+                if wanted not in menus[-1]:
+                    return (0, MENU_EXIT)
+            return (0, choice)
+
+        mocker.patch.object(datum_tool.Menu, "run_loop", run_loop)
+        page.view_contents()
+        return menus, contents
+
+    # proper base32 converts, and Undo restores it
+    menus, contents = convert_and_undo("MFRGGZDF")
+    assert "from base32" in menus[1]
+    assert "to base32 (Undo)" in menus[2]
+    assert contents == ["MFRGGZDF", "MFRGGZDF", b"abcde", "MFRGGZDF"]
+
+    # text that Undo could not restore is not offered the conversion
+    for text in ("AB", "BITCOIN"):
+        menus, contents = convert_and_undo(text)
+        assert "from base32" not in menus[1]
+        assert contents == [text, text]
 
 
 def test_datumtool_view_contents_multi_page(m5stickv, mocker):

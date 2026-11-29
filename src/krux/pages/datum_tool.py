@@ -22,7 +22,7 @@
 
 import gc
 from krux.wdt import wdt
-from . import (
+from krux.pages import (
     Page,
     Menu,
     MENU_CONTINUE,
@@ -33,14 +33,14 @@ from . import (
     NUM_SPECIAL_1,
     NUM_SPECIAL_2,
 )
-from .encryption_ui import (
+from krux.pages.encryption_ui import (
     OVERRIDE_ITERATIONS,
     OVERRIDE_VERSION,
     OVERRIDE_LABEL,
 )
-from ..display import FONT_WIDTH, FONT_HEIGHT, DEFAULT_PADDING, TOTAL_LINES
-from ..krux_settings import t
-from ..input import (
+from krux.display import FONT_WIDTH, FONT_HEIGHT, DEFAULT_PADDING, TOTAL_LINES
+from krux.krux_settings import t
+from krux.input import (
     BUTTON_TOUCH,
     BUTTON_ENTER,
     FAST_FORWARD,
@@ -161,6 +161,24 @@ def identify_datum(data, encodings=None):
     return datum
 
 
+def base32_encodes_back(text):
+    """
+    base32 decoding is NOT strict: it drops the bits of the last character
+    that don't fill a byte. Returns True if those bits are zero, which is when
+    encoding the decoded bytes gives this same text again (padding aside).
+    For text that already decoded, so any "=" is padding at its end
+    """
+    length = text.find("=")
+    if length < 0:
+        length = len(text)
+    unused_bits = length * 5 % 8
+    if not length or unused_bits > 4:
+        # nothing, or a last character that adds no byte at all
+        return False
+    last = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".find(text[length - 1])
+    return last & ((1 << unused_bits) - 1) == 0
+
+
 def detect_encodings(str_data, verify=True):
     """
     Detect which encodings this data str might be, returns list
@@ -211,7 +229,8 @@ def detect_encodings(str_data, verify=True):
         if verify:
             try:
                 base_decode(str_data, 32)
-                encodings.append(32)
+                if base32_encodes_back(str_data):
+                    encodings.append(32)
             except:
                 pass
         else:
@@ -309,7 +328,7 @@ class DatumToolMenu(Page):
     def scan_qr(self):
         """Handler for the 'Scan a QR' menu item"""
 
-        from .qr_capture import QRCodeCapture
+        from krux.pages.qr_capture import QRCodeCapture
 
         qr_scanner = QRCodeCapture(self.ctx)
         contents, fmt = qr_scanner.qr_capture_loop()
@@ -334,7 +353,7 @@ class DatumToolMenu(Page):
 
     def text_entry(self):
         """Handler for the 'Text Entry' menu item"""
-        from .encryption_ui import prompt_for_text_update
+        from krux.pages.encryption_ui import prompt_for_text_update
 
         text = ""
         while True:
@@ -364,7 +383,7 @@ class DatumToolMenu(Page):
 
     def read_file(self):
         """Handler for the 'Read File' menu item"""
-        from .utils import Utils
+        from krux.pages.utils import Utils
 
         utils = Utils(self.ctx)
         filename, contents = utils.load_file(prompt=False)
@@ -409,8 +428,12 @@ class DatumTool(Page):
 
     def view_qr(self):
         """Reusable handler for viewing a QR code"""
-        from ..qr import QR_CAPACITY_BYTE, QR_CAPACITY_ALPHANUMERIC, QR_CAPACITY_NUMERIC
-        from ..bbqr import encode_bbqr
+        from krux.qr import (
+            QR_CAPACITY_BYTE,
+            QR_CAPACITY_ALPHANUMERIC,
+            QR_CAPACITY_NUMERIC,
+        )
+        from krux.bbqr import encode_bbqr
 
         # Helper function to check if character is alphanumeric
         def is_alnum(c):
@@ -424,8 +447,8 @@ class DatumTool(Page):
                 seedqrview_thresh = QR_CAPACITY_ALPHANUMERIC[STATIC_QR_MAX_SIZE]
 
         if len(self.contents) <= seedqrview_thresh:
-            from .encryption_ui import prompt_for_text_update
-            from .qr_view import SeedQRView
+            from krux.pages.encryption_ui import prompt_for_text_update
+            from krux.pages.qr_view import SeedQRView
 
             # for transcribable qr, allow updating title
             while True:
@@ -456,7 +479,7 @@ class DatumTool(Page):
             seed_qr_view.display_qr(**kvargs)
 
         else:
-            from ..qr import FORMAT_NONE, FORMAT_PMOFN, FORMAT_BBQR, FORMAT_UR
+            from krux.qr import FORMAT_NONE, FORMAT_PMOFN, FORMAT_BBQR, FORMAT_UR
 
             menu_opts = []
             if len(self.contents) <= seedqrview_thresh * 4:
@@ -525,7 +548,7 @@ class DatumTool(Page):
 
     def save_sd(self):
         """Reusable handler for saving to SD file"""
-        from .file_operations import SaveFile
+        from krux.pages.file_operations import SaveFile
 
         save_page = SaveFile(self.ctx)
         save_page.save_file(
@@ -584,8 +607,8 @@ class DatumTool(Page):
     def _show_contents(self):
         """Displays infobox and contents"""
         from binascii import hexlify
-        from ..settings import ELLIPSIS
-        from ..kboard import kboard
+        from krux.settings import ELLIPSIS
+        from krux.kboard import kboard
 
         page_indicator = "p.%d"
         max_lines = 0
@@ -702,12 +725,17 @@ class DatumTool(Page):
 
     def _decrypt_as_kef_envelope(self):
         """Assuming self.contents are encrypted, offer to decrypt"""
-        from .encryption_ui import KEFEnvelope
+        from krux.pages.encryption_ui import KEFEnvelope
         from binascii import hexlify
 
         while True:
             kef = KEFEnvelope(self.ctx)
-            plaintext = kef.unseal_ui(self.contents)
+            try:
+                plaintext = kef.unseal_ui(self.contents)
+            except KeyError:
+                # wrong key: say so and keep the envelope loaded
+                self.flash_error(t("Failed to decrypt"))
+                break
             if plaintext is None:
                 break
             try:
@@ -787,7 +815,7 @@ class DatumTool(Page):
 
     def view_contents(self, try_decrypt=True, offer_convert=False):
         """allows to view, convert, encrypt/decrypt, and export short str/bytes contents"""
-        from .encryption_ui import KEFEnvelope
+        from krux.pages.encryption_ui import KEFEnvelope
 
         gc.collect()
 

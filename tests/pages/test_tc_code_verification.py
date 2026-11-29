@@ -1,6 +1,6 @@
 import pytest
 
-from . import create_ctx
+from tests.pages import create_ctx
 
 
 @pytest.fixture

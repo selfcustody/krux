@@ -1649,13 +1649,92 @@ def test_parse_wallet(mocker, m5stickv, tdata):
         ),
     ]
 
-    case_n = 1
     for case in cases:
-        print(case_n)
-        case_n += 1
         descriptor, label = parse_wallet(case[0])
         assert descriptor.to_string() == case[1].split("#")[0].replace("'", "h")
         assert label == case[2]
+
+
+def test_parse_wallet_invalid_checksum_raises_embit_descriptorerror(
+    mocker, m5stickv, tdata
+):
+    """
+    embit <= 0.8.2 was tolerant of cksum errors, so any users who
+    modified their trusted descriptor by-hand (ie: "H" or "'" became "h")
+    w/o recalcuating the bip380 output-descriptor cksum will fail
+    to load/recover their wallets.  embit > 0.8.2 is still tolerant when
+    cksum is omitted, so it can be removed by-hand as a fix.
+    """
+
+    from krux.wallet import parse_wallet, DescriptorError
+
+    cases = [
+        tdata.KRUX_LEGACY1_DESCRIPTOR,
+        tdata.KRUX_NATIVESW1_DESCRIPTOR,
+        tdata.KRUX_NESTEDSW1_DESCRIPTOR,
+        tdata.KRUX_TAPROOT1_DESCRIPTOR,
+        tdata.SPECTER_SINGLESIG_DESCRIPTOR,
+        tdata.SPECTER_MULTISIG_LEGACY_NO_COSIGNER_DESCRIPTOR,
+        tdata.SPECTER_MULTISIG_NESTED_DESCRIPTOR,
+        tdata.SPECTER_MULTISIG_DESCRIPTOR,
+        tdata.BLUEWALLET_LEGACY_DESCRIPTOR,
+        tdata.BLUEWALLET_NESTEDSW_DESCRIPTOR,
+        tdata.UR_OUTPUT_MULTISIG_DESCRIPTOR,
+        tdata.AMBIGUOUS_SINGLESIG_DESCRIPTOR,
+        tdata.UNAMBIGUOUS_SINGLESIG_DESCRIPTOR,
+        tdata.AMBIGUOUS_MULTISIG_DESCRIPTOR,
+        tdata.UNAMBIGUOUS_MULTISIG_DESCRIPTOR,
+        tdata.LIANA_MINISCRIPT_DESCRIPTOR,
+        tdata.LIANA_TAPROOT_MINISCRIPT_DESCRIPTOR,
+    ]
+
+    for case in cases:
+
+        # an invalid BIP-380 cksum fails to load
+        with pytest.raises(DescriptorError, match="Invalid descriptor checksum"):
+            descriptor, label = parse_wallet(case.split("#")[0] + "#badcksum")
+
+        # same descriptor w/o cksum is the fix
+        descriptor, label = parse_wallet(case.split("#")[0])
+        assert descriptor.to_string() == case.split("#")[0].replace("'", "h")
+
+
+def test_parse_wallet_json_invalid_checksum_raises_embit_descriptorerror(
+    mocker, m5stickv, tdata
+):
+    """
+    embit <= 0.8.2 was tolerant of cksum errors, so any users who
+    modified their trusted descriptor by-hand (ie: "H" or "'" became "h")
+    w/o recalcuating the bip380 output-descriptor cksum will fail
+    to load/recover their wallets.  embit > 0.8.2 is still tolerant when
+    cksum is omitted, so it can be removed by-hand as a fix.
+    """
+
+    import ujson as json
+    from krux.wallet import parse_wallet, DescriptorError
+
+    cases = [
+        tdata.SPECTER_SINGLESIG_WALLET_DATA,
+        tdata.SPECTER_MULTISIG_LEGACY_NO_COSIGNER_WALLET_DATA,
+        tdata.SPECTER_MULTISIG_LEGACY_WALLET_DATA,
+        tdata.SPECTER_MULTISIG_NESTED_WALLET_DATA,
+        tdata.SPECTER_MULTISIG_WALLET_DATA,
+    ]
+
+    for case in cases:
+
+        wallet = json.loads(case)
+        sans_cksum = wallet["descriptor"].split("#")[0]
+
+        # an invalid BIP-380 cksum fails to load
+        wallet["descriptor"] = sans_cksum + "#badcksum"
+        with pytest.raises(DescriptorError, match="Invalid descriptor checksum"):
+            descriptor, label = parse_wallet(json.dumps(wallet))
+
+        # same descriptor w/o cksum is the fix
+        wallet["descriptor"] = sans_cksum
+        descriptor, label = parse_wallet(json.dumps(wallet))
+        assert descriptor.to_string() == sans_cksum
 
 
 def test_provably_unspendable(mocker, m5stickv, tdata):
@@ -2011,6 +2090,32 @@ def test_parse_key_value_file_rejects_m_greater_than_n(m5stickv):
 
     with pytest.raises(ValueError, match="m .* exceeds n"):
         parse_key_value_file(wallet_data)
+
+
+@pytest.mark.parametrize(
+    "wallet_data_name, script_prefix",
+    [
+        ("BLUEWALLET_MULTISIG_LEGACY_WALLET_DATA", "sh(sortedmulti("),
+        ("BLUEWALLET_MULTISIG_NESTED_WALLET_DATA", "sh(wsh(sortedmulti("),
+        ("BLUEWALLET_MULTISIG_WALLET_DATA", "wsh(sortedmulti("),
+    ],
+    ids=["P2SH", "P2SH-P2WSH", "P2WSH"],
+)
+def test_parse_key_value_file_without_name(
+    m5stickv, tdata, wallet_data_name, script_prefix
+):
+    """A key-value file without a Name line gets the M of N label"""
+    from krux.wallet import parse_key_value_file
+
+    named_data = getattr(tdata, wallet_data_name)
+    wallet_data = named_data.replace("Name: BlueWallet Multisig Wallet\n", "")
+    assert "Name" not in wallet_data
+
+    descriptor, label = parse_key_value_file(wallet_data)
+    named_descriptor, _ = parse_key_value_file(named_data)
+    assert label == "2 of 3 multisig"
+    assert descriptor.to_string().startswith(script_prefix)
+    assert descriptor.to_string() == named_descriptor.to_string()
 
 
 def test_descriptor_rejects_m_zero(m5stickv):
