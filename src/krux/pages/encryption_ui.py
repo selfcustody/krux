@@ -581,7 +581,7 @@ class EncryptionKey(Page):
             return key
         try:
             return key.decode()
-        except (UnicodeError, TypeError):
+        except UnicodeError:
             return key
 
 
