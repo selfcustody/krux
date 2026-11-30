@@ -1,5 +1,10 @@
 def test_intender(mocker, amigo):
+    from collections import namedtuple
     from krux.pages.home_pages.miniscript_indenter import MiniScriptIndenter
+
+    Case = namedtuple(
+        "Case", ["script", "expected_amigo", "expected_yahboom"], defaults=[None]
+    )
 
     cases = [
         # Sipa's example scripts
@@ -239,21 +244,22 @@ tr(
 """,
         ),
     ]
+    cases = [Case(*c) for c in cases]
 
     for case in cases:
         # Case for Amigo
-        indented = MiniScriptIndenter().indent(case[0], max_line_width=25)
+        indented = MiniScriptIndenter().indent(case.script, max_line_width=25)
         indented = "\n".join(indented)
-        assert indented == case[1].strip()
-        assert indented.replace("\n", "").replace(" ", "") == case[0]
+        assert indented == case.expected_amigo.strip()
+        assert indented.replace("\n", "").replace(" ", "") == case.script
 
         # Case for Yahboom/WonderMV
-        indented = MiniScriptIndenter().indent(case[0], max_line_width=27)
+        indented = MiniScriptIndenter().indent(case.script, max_line_width=27)
         indented = "\n".join(indented)
-        if len(case) > 2:
+        if case.expected_yahboom is not None:
             # Has a special case for Yahboom/WonderMV
-            assert indented == case[2].strip()
+            assert indented == case.expected_yahboom.strip()
         else:
             # Results are the same as for Amigo
-            assert indented == case[1].strip()
-        assert indented.replace("\n", "").replace(" ", "") == case[0]
+            assert indented == case.expected_amigo.strip()
+        assert indented.replace("\n", "").replace(" ", "") == case.script
