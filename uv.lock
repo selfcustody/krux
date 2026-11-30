@@ -266,7 +266,7 @@ wheels = [
 
 [[package]]
 name = "krux"
-version = "26.9.0"
+version = "26.11.0"
 source = { virtual = "." }
 dependencies = [
     { name = "embit" },
