@@ -1,53 +1,53 @@
 # Changelog 26.11.0 - November 2026
 
 ### Features
-  - 862 add vertical input for Stackbit 1248.
-  - 973 now using a "hardened" still-unreleased version of embit.
-  - 973 now using latest cUR and k_quirc modules for faster QR exchange.
+  - add vertical input for Stackbit 1248.
+  - now using a "hardened" still-unreleased version of embit.
+  - now using latest cUR and k_quirc modules for faster QR exchange.
 
 ### Bug Fixes and Hardening
-  - 919 screen reset after camera initialization on WonderMV boards.
-  - 944 reject empty numeric settings values.
-  - 954 keep nested segwit policy when loading single-sig descriptor.
-  - 963 keep origin-less taproot internal key when PSBT has global xpubs.
-  - 978 reject inconsistent pMofN QR fragments.
-  - 958 reject nested miniscript descriptors on wallet load.
-  - 964 derivation path corrected when switching from p2sh multisig.
-  - 982 tests assuring that PSBT forged ownership outputs are spends.
-  - 996 always keep full derivation path in wallet customize.
-  - 1000 distant receive/change address warning.
-  - 997 visibility of informative embit descriptor errors.
-  - 985 take only valid final words in new-mnemonic.
-  - 955 don't re-arm auto shutdown timer on out-of-range input.
-  - 992 offer "from base32" in datum-tool only if Undo can restore.
-  - 969 refuse PSBTs with OP_RETURN outputs.
-  - 1008 match origin-less taproot internal key by its full path.
+  - screen reset after camera initialization on WonderMV boards.
+  - reject empty numeric settings values.
+  - keep nested segwit policy when loading single-sig descriptor.
+  - keep origin-less taproot internal key when PSBT has global xpubs.
+  - reject inconsistent pMofN QR fragments.
+  - reject nested miniscript descriptors on wallet load.
+  - derivation path corrected when switching from p2sh multisig.
+  - tests assuring that PSBT forged ownership outputs are spends.
+  - always keep full derivation path in wallet customize.
+  - distant receive/change address warning.
+  - visibility of informative embit descriptor errors.
+  - take only valid final words in new-mnemonic.
+  - don't re-arm auto shutdown timer on out-of-range input.
+  - offer "from base32" in datum-tool only if Undo can restore.
+  - refuse PSBTs with OP_RETURN outputs.
+  - match origin-less taproot internal key by its full path.
 
 ### DevOps Hardening
-  - 967 updates to lock tool dependencies.
-  - 1013 pin upstream kendryte toolchain to a commit.
-  - 1022 create "build" dir when building releases.
-  - 1012 check ktool checksums on every release build.
+  - updates to lock tool dependencies.
+  - pin upstream kendryte toolchain to a commit.
+  - create "build" dir when building releases.
+  - check ktool checksums on every release build.
 
 ### Improvements
-  - 957 base high-fee warning on spend + self-transfer.
-  - 961 QR-view transcription more faithful to right/bottom QR edges.
-  - 976 drop previous tx of segwit inputs from signed QR PSBTs.
-  - 956 keep current wallet key when descriptor load is declined.
-  - 980 correct P2WSH and P2SH-P2WSH input size in sats/vB estimate.
-  - 1001 loading no-name multisig wallet backup files.
-  - 983 keep datum-tool data after wrong KEF key.
-  - 984 refuse emptied PBKDF2 iterations when encrypting.
-  - 981 require ENTER or TOUCH at firmware upgrade prompts.
-  - 1007 Stackbit 1248 entry touch, navigation and escape improvements.
-  - 1017 reject "insufficient" camera entropy at edge of "poor".
+  - base high-fee warning on spend + self-transfer.
+  - QR-view transcription more faithful to right/bottom QR edges.
+  - drop previous tx of segwit inputs from signed QR PSBTs.
+  - keep current wallet key when descriptor load is declined.
+  - correct P2WSH and P2SH-P2WSH input size in sats/vB estimate.
+  - loading no-name multisig wallet backup files.
+  - keep datum-tool data after wrong KEF key.
+  - refuse emptied PBKDF2 iterations when encrypting.
+  - require ENTER or TOUCH at firmware upgrade prompts.
+  - Stackbit 1248 entry touch, navigation and escape improvements.
+  - reject "insufficient" camera entropy at edge of "poor".
 
 ### Documentation
-  - 953 typo correction to shannon entropy formula.
-  - 970 updated to reflect recent krux-installer usage.
-  - 959 how-to verify recent releases since jdlcdl is maintainer.
-  - 930 general refactor, removing dead calls, clearer imports.
-  - 1023 KruxMobileApp is no-longer maintained -- old versions remain available in archival mode.
+  - typo correction to shannon entropy formula.
+  - updated to reflect recent krux-installer usage.
+  - how-to verify recent releases since jdlcdl is maintainer.
+  - general refactor, removing dead calls, clearer imports.
+  - KruxMobileApp is no-longer maintained -- old versions remain available in archival mode.
 
 ### Changes to `embit`'s Unreleased "hardened" Branch
   Similar to the development cycle leading up to Krux release v25.03.0 supporting WSH and Taproot Miniscript -- where existing Krux devs contributed to embit so that Miniscript COULD be supported, once again an immense amount of work has been contributed to update embit in the spirit of correctness, hardening and PSBTv2-support to enable more exotic features, hopefully to debut in Krux next year.  All of this work exists in a branch named "hardened" which is progressing ahead of embit "master".  While "hardened" is the working branch with frequent new contributions, another twin branch with the same byte-for-byte changes AND a cleaner commit history exists as "hardened_linear"; Krux pins its HEAD for this release.  For clarity and completeness, that commit history is listed below.
@@ -132,17 +132,9 @@
   - `9577f0c`: fix(psbt): close PSBTv2 global-field validation gaps left by upstream rebase
   - `0b81ab3`: fix(psbt): dedupe the BIP-370 TX_MODIFIABLE update between PSBT and PSBTView
   - `31ac982`: feat(BIP-370): PSBTv2 support
-  - `2b375a3`: parsing: require empty scriptSigs in the global tx, walk it once in view()
+  - `2b375a3`: (HEAD -> master) parsing: require empty scriptSigs in the global tx, walk it once in view()
   - `ff98e0f`: parsing: reject short reads and bound PSBT values
   - `eb6104f`: (tag: v0.8.2) bump version and update CHANGELOG.md
-
-v26.11.0 PR merge order: 919, 953, 944, 954, 973, 967, 957, 961, 963, 976, 956, 978, 970, 959, 862, 958, 964, 982, 996, 980, 1000, 1001, 997, 985, 955, 983, 984, 930, 981, 992, 969, 1007, 1008, 1013, 1017, 1023, 1022, 1012
-
-TODO: 
-* remove PR numbers prefixing each item,
-* remove "v26.11.0 PR merge order:",
-* remove this TODO body,
-* get feedback from Krux devs.
 
 
 # Changelog 26.09.0 - September 2026
