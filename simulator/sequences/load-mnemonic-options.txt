@@ -164,6 +164,10 @@ screenshot load-mnemonic-via-stackbit-filled.png
 press BUTTON_B
 x2 press BUTTON_A
 
+# Leave the Stackbit layout menu
+x2 press BUTTON_B
+press BUTTON_A
+
 # Return to previous menu
 press BUTTON_B
 press BUTTON_A
