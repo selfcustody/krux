@@ -233,9 +233,7 @@ t.start()
 
 
 def shutdown():
-    if t.is_alive():
-        t.alive = False
-
+    threading.excepthook = lambda _: None
     pg.quit()
     sys.exit()
 
