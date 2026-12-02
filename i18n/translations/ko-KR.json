@@ -260,6 +260,7 @@
     "Scan Address": "주소 스캔하기",
     "Scan BIP39 Passphrase": "BIP39 패스프레이즈 스캔하기",
     "Scan Key QR Code": "비밀번호 QR 스캔",
+    "Scan words 1-12 first": "1번째부터 12번째 단어를 먼저 스캔하세요",
     "Scanning words 1-12 again": "1번째부터 12번째 단어를 스캔 중입니다",
     "Scanning words 13-24": "13번째부터 24번째 단어를 스캔 중입니다",
     "Screensaver Time": "화면보호기 시간",
