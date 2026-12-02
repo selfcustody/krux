@@ -43,6 +43,10 @@ echo "$encrypted_mnemonics" > sd/seeds.json
 # so state from earlier runs is not reused and sequences start at the login menu
 rm -rf flash && mkdir -p flash
 sed -n 's/^VERSION = "\(.*\)"$/\1/p' ../src/krux/metadata.py | tr -d '\n' > flash/disclaimer
+if [ ! -s flash/disclaimer ]; then
+    echo "VERSION not found in src/krux/metadata.py" >&2
+    exit 1
+fi
 
 # Store two encrypted mnemonics on flash too, so "From Storage" lists both locations
 # (BIP39 test vectors "legal winner ... yellow" and "zoo ... wrong", key "abc")
