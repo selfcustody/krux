@@ -282,6 +282,7 @@ translation_array = [
     "Scannez l'adresse",
     "Scannez la phrase secrète BIP39",
     "Scannez le Code QR de la clé",
+    "Analysez d'abord les mots 1 à 12",
     "Analyser à nouveau les mots 1 à 12",
     "Analyser les mots 13 à 24",
     "Delai d'Inactivité",

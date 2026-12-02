@@ -282,6 +282,7 @@ translation_array = [
     "Quét địa chỉ",
     "Quét cụm mật khẩu BIP39",
     "Quét mã QR khóa",
+    "Hãy quét từ 1-12 trước",
     "Đang quét lại từ 1-12",
     "Đang quét từ 13-24",
     "Thời gian chế độ bảo vệ màn hình",
