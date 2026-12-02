@@ -1,12 +1,15 @@
 include _load-12-word-mnemonic.txt
 
 # Navigate to Mnemonic Plain Text QR print promt
+# Wait after each press so a press is not lost while the next page loads
 press BUTTON_A
+wait 0.5
 press BUTTON_A
+wait 0.5
 press BUTTON_A
+wait 0.5
 press BUTTON_A
-press BUTTON_A
-wait 0.1
+wait 1
 
 screenshot print-qr-prompt.png
 
@@ -15,5 +18,6 @@ press_amigo_only BUTTON_A
 
 # Confirm print
 press BUTTON_A
+wait 1
 
 screenshot print-qr-printing.png

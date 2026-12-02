@@ -10,4 +10,8 @@ press BUTTON_B
 press BUTTON_B
 press BUTTON_A
 
+# Skip the disclaimer shown before About (two pages on M5StickV)
+press BUTTON_A
+press_m5stickv_only BUTTON_A
+
 screenshot about.png
