@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://selfcustody.github.io/krux/getting-started/installing/from-source/">
       
       
-        <link rel="prev" href="../from-test-release/">
+        <link rel="prev" href="../from-pre-built-release/">
       
       
         <link rel="next" href="../../usage/">
@@ -538,8 +538,6 @@
       
         
       
-        
-      
     
     
     
@@ -899,34 +897,6 @@
     
   
     From pre-built official release
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../from-test-release/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    From pre-built test release
   
 
     
@@ -2303,8 +2273,8 @@ Failed to clone ...
 <h4 id="reproducibility">Reproducibility<a class="headerlink" href="#reproducibility" title="Permanent link">&para;</a></h4>
 <p>If you build from the <code>main</code> branch of the source code, you should be able to reproduce the build process used to generate the latest release binaries and obtain exactly the same copies of the <code>firmware.bin</code> and <code>kboot.kfpkg</code> files, with matching hash checksums (to check for an older version, use the <code>tag</code> instead).</p>
 <p>To check, use the compiled files for the target device. Each command should output the same hash for the two provided files:
-<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>build/firmware.bin<span class="w"> </span>krux-v26.09.0/maixpy_DEVICE/firmware.bin
-sha256sum<span class="w"> </span>build/kboot.kfpkg<span class="w"> </span>krux-v26.09.0/maixpy_DEVICE/kboot.kfpkg
+<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>build/firmware.bin<span class="w"> </span>krux-v26.11.0/maixpy_DEVICE/firmware.bin
+sha256sum<span class="w"> </span>build/kboot.kfpkg<span class="w"> </span>krux-v26.11.0/maixpy_DEVICE/kboot.kfpkg
 </code></pre></div></p>
 <p>If you want to extract and verify the <code>firmware.bin</code>file contained in <code>kboot.kfpkg</code>, use the following:</p>
 <div class="highlight"><pre><span></span><code>unzip<span class="w"> </span>kboot.kfpkg<span class="w"> </span>-d<span class="w"> </span>./kboot/
@@ -2374,7 +2344,7 @@ If flashing fails try reading <a href="../../../troubleshooting/">Troubleshootin
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../from-test-release/" class="md-footer__link md-footer__link--prev" aria-label="Previous: From pre-built test release">
+          <a href="../from-pre-built-release/" class="md-footer__link md-footer__link--prev" aria-label="Previous: From pre-built official release">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -2384,7 +2354,7 @@ If flashing fails try reading <a href="../../../troubleshooting/">Troubleshootin
                 Previous
               </span>
               <div class="md-ellipsis">
-                From pre-built test release
+                From pre-built official release
               </div>
             </div>
           </a>

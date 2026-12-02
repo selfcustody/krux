@@ -16,7 +16,7 @@
         <link rel="prev" href="../from-gui/usage/">
       
       
-        <link rel="next" href="../from-test-release/">
+        <link rel="next" href="../from-source/">
       
       
         
@@ -530,8 +530,6 @@
       
         
           
-        
-      
         
       
         
@@ -1078,34 +1076,6 @@
   
 </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../from-test-release/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    From pre-built test release
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -2277,35 +2247,45 @@
 <h3 id="verify-the-files">Verify the files<a class="headerlink" href="#verify-the-files" title="Permanent link">&para;</a></h3>
 <p>Before installing the release, it's a good idea to check that:</p>
 <ol>
-<li>The <em>SHA256 hash</em> of <code>krux-v26.09.0.zip</code> matches the hash in <code>krux-v26.09.0.zip.sha256.txt</code></li>
-<li>The <em>signature file</em> <code>krux-v26.09.0.zip.sig</code> can be verified with the <a href="https://github.com/selfcustody/krux/blob/main/selfcustody.pem"><code>selfcustody.pem</code> public key</a> found in the root of the krux repository.</li>
-</ol>
-<p>You can either do this manually or with the <code>krux</code> shell script, which contains helper commands for this:
-<div class="highlight"><pre><span></span><code><span class="c1">### Using krux script ###</span>
-<span class="c1"># Hash checksum</span>
-./krux<span class="w"> </span>sha256<span class="w"> </span>krux-v26.09.0.zip
-<span class="c1"># Signature</span>
-./krux<span class="w"> </span>verify<span class="w"> </span>krux-v26.09.0.zip<span class="w"> </span>selfcustody.pem
-
-<span class="c1">### Manually ###</span>
-<span class="c1"># Hash checksum</span>
-sha256sum<span class="w"> </span>krux-v26.09.0.zip.sha256.txt<span class="w"> </span>-c
-<span class="c1">#Signature</span>
-openssl<span class="w"> </span>sha256<span class="w"> </span>&lt;krux-v26.09.0.zip<span class="w"> </span>-binary<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>pkeyutl<span class="w"> </span>-verify<span class="w"> </span>-pubin<span class="w"> </span>-inkey<span class="w"> </span>selfcustody.pem<span class="w"> </span>-sigfile<span class="w"> </span>krux-v26.09.0.zip.sig
+<li>
+<p>The <em>SHA256 hash</em> of <code>krux-v26.11.0.zip</code> matches the hash in <code>SHA256SUMS</code>:
+    <div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>--check<span class="w"> </span>SHA256SUMS
 </code></pre></div></p>
-<p>On Mac you may need to install <code>coreutils</code> to be able to use <code>sha256sum</code>
+<p>On Mac you may need to install <code>coreutils</code> to be able to use <code>sha256sum</code>:
 <div class="highlight"><pre><span></span><code>brew install coreutils
 </code></pre></div></p>
+<p>This check is done to ensure the integrity and completeness of files downloaded.  Seeing "OK" per file entry proves that your downloaded file is an exact copy of the file intended for download, that it is complete, and that it has not been modified along the way.</p>
+</li>
+<li>
+<p>The <em>DER signature file</em> <code>SHA256SUMS.sig</code> can be verified with the <a href="https://github.com/selfcustody/krux/blob/main/selfcustody.pem"><code>selfcustody.pem</code> public key</a> found in the root of the krux repository.</p>
+<p>You can either do this manually or with the <code>krux</code> shell script, which contains helper commands for this:
+<div class="highlight"><pre><span></span><code><span class="c1">### Using krux script ###</span>
+./krux<span class="w"> </span>verify<span class="w"> </span>SHA256SUMS<span class="w"> </span>selfcustody.pem
+
+<span class="c1">### Manually using openssl ###</span>
+openssl<span class="w"> </span>sha256<span class="w"> </span>&lt;SHA256SUMS<span class="w"> </span>-binary<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>pkeyutl<span class="w"> </span>-verify<span class="w"> </span>-pubin<span class="w"> </span>-inkey<span class="w"> </span>selfcustody.pem<span class="w"> </span>-sigfile<span class="w"> </span>SHA256SUMS.sig
+</code></pre></div>
+<em>expect "Signature Verified Successfully" for the </em>selfcustody<em> firmware signing key.</em></p>
+<p>Alternatively, the <em>GPG signature file</em> <code>SHA256SUMS.asc</code> can be verified for Krux contributors -- if they have also signed a pre-built release:
+<div class="highlight"><pre><span></span><code>gpg<span class="w"> </span>--verify<span class="w"> </span>SHA256SUMS.asc<span class="w"> </span>SHA256SUMS
+</code></pre></div>
+<em>expect "GOOD SIGNATURE" from the maintainer -- and/or other contributors that you trust.</em></p>
+<p>These checks are done to ensure that the repository maintainer -- or other contributors, have provably attested to the exact SHA256SUMS file checked above, and that it truly represents the binary release files.  Without this check, we have no idea who has authored or signed-off on the release.</p>
 <p>Fun fact: Each new Krux release is signed with Krux!</p>
+</li>
+</ol>
 <h3 id="flash-the-firmware-onto-the-device">Flash the firmware onto the device<a class="headerlink" href="#flash-the-firmware-onto-the-device" title="Permanent link">&para;</a></h3>
 <p>Extract the latest version of Krux you downloaded and enter the folder:
-<div class="highlight"><pre><span></span><code>unzip<span class="w"> </span>krux-v26.09.0.zip<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>krux-v26.09.0
+<div class="highlight"><pre><span></span><code>unzip<span class="w"> </span>krux-v26.11.0.zip<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>krux-v26.11.0
 </code></pre></div></p>
 <p>Connect the device to your computer via USB (for Maix Amigo, make sure you’re using bottom port), power it on, and run the following, replacing <code>DEVICE</code> with either <code>m5stickv</code>, <code>amigo</code>, <code>cube</code> or <code>yahboom</code> (to Yahboom you may need to manually specify the port, for example <code>/dev/ttyUSB0</code> on Linux or <code>COM6</code> on Windows):
 <div class="highlight"><pre><span></span><code>./ktool<span class="w"> </span>-B<span class="w"> </span>goE<span class="w"> </span>-b<span class="w"> </span><span class="m">1500000</span><span class="w"> </span>maixpy_DEVICE/kboot.kfpkg
 </code></pre></div></p>
-<p>For <code>dock</code>, <code>wonder_mv</code>, <code>tzt</code> or <code>embed_fire</code> use the <code>-B dan</code> parameter:
+<p>For <code>dock</code>, <code>wonder_mv</code> or <code>tzt</code> use the <code>-B dan</code> parameter:
 <div class="highlight"><pre><span></span><code>./ktool<span class="w"> </span>-B<span class="w"> </span>dan<span class="w"> </span>-b<span class="w"> </span><span class="m">1500000</span><span class="w"> </span>maixpy_DEVICE/kboot.kfpkg
+</code></pre></div></p>
+<p>For <code>embed_fire</code> use the <code>-B dan</code> parameter and <code>-b 400000</code> (maximum supported baud rate):
+<div class="highlight"><pre><span></span><code>./ktool<span class="w"> </span>-B<span class="w"> </span>dan<span class="w"> </span>-b<span class="w"> </span><span class="m">400000</span><span class="w"> </span>maixpy_embed_fire/kboot.kfpkg
 </code></pre></div></p>
 <p>When the flashing process completes, you should see the Krux logo:</p>
 <p><img src="/krux/img/maixpy_amigo/logo-300.png" class="amigo">
@@ -2391,13 +2371,13 @@ openssl<span class="w"> </span>sha256<span class="w"> </span>&lt;krux-v26.09.0.z
         
         
           
-          <a href="../from-test-release/" class="md-footer__link md-footer__link--next" aria-label="Next: From pre-built test release">
+          <a href="../from-source/" class="md-footer__link md-footer__link--next" aria-label="Next: From source">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                From pre-built test release
+                From source
               </div>
             </div>
             <div class="md-footer__button md-icon">
