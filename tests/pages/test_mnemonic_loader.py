@@ -55,8 +55,8 @@ def test_other_formats_menu_routes_existing_handlers(m5stickv, mocker):
     ctx = create_ctx(mocker, [])
     login = Login(ctx)
     menu = mocker.patch("krux.pages.mnemonic_loader.Menu")
-    menu.return_value.back_index = 6
-    menu.return_value.run_loop.return_value = (6, MENU_CONTINUE)
+    menu.return_value.back_index = 7
+    menu.return_value.run_loop.return_value = (7, MENU_CONTINUE)
     mocker.patch.object(
         login,
         "load_key_from_tiny_seed_image",
@@ -65,6 +65,7 @@ def test_other_formats_menu_routes_existing_handlers(m5stickv, mocker):
     mocker.patch.object(login, "load_key_from_tiny_seed", return_value="bits")
     mocker.patch.object(login, "pre_load_key_from_digits", return_value="numbers")
     mocker.patch.object(login, "load_key_from_1248", return_value="stackbit")
+    mocker.patch.object(login, "load_key_from_1248_scan", return_value="scan stackbit")
 
     login.load_other_formats()
 
@@ -75,7 +76,8 @@ def test_other_formats_menu_routes_existing_handlers(m5stickv, mocker):
         "OneKey KeyTag (scan)",
         "Binary Grid (scan)",
         "Word Numbers",
-        "Stackbit 1248",
+        "Stackbit 1248 (manual)",
+        "Stackbit 1248 (scan)",
     ]
     assert [handler() for _, handler in items] == [
         "scan Tinyseed",
@@ -84,6 +86,7 @@ def test_other_formats_menu_routes_existing_handlers(m5stickv, mocker):
         "scan Binary Grid",
         "numbers",
         "stackbit",
+        "scan stackbit",
     ]
 
 
