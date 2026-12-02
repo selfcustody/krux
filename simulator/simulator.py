@@ -48,28 +48,24 @@ parser.add_argument(
 )
 parser.add_argument(
     "--printer",
-    type=bool,
     default=False,
     required=False,
     action=argparse.BooleanOptionalAction,
 )
 parser.add_argument(
     "--sd",
-    type=bool,
     default=False,
     required=False,
     action=argparse.BooleanOptionalAction,
 )
 parser.add_argument(
     "--exit-after-sequence",
-    type=bool,
     default=True,
     required=False,
     action=argparse.BooleanOptionalAction,
 )
 parser.add_argument(
     "--screenshot-scale",
-    type=bool,
     default=True,
     required=False,
     action=argparse.BooleanOptionalAction,
