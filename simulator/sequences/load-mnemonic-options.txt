@@ -142,6 +142,8 @@ x2 press BUTTON_A
 # Navigate to Stackbit 1248
 x4 press BUTTON_B
 press BUTTON_A
+# Select Standard layout
+press BUTTON_A
 
 # Fill Stacbit
 press BUTTON_A
