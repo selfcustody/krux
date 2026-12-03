@@ -36,6 +36,52 @@ from krux.format import replace_decimal_separator
 from krux.key import TYPE_SINGLESIG
 from krux.kboard import kboard
 
+PSBT_MAGIC = b"psbt\xff"
+PSBT_B64_MAGIC = b"cHNidP8"
+PSBT_UR_TYPES = ("crypto-psbt", "psbt")
+
+
+def _starts_with_psbt_magic(data):
+    return data.startswith(PSBT_MAGIC) or data.startswith(PSBT_B64_MAGIC)
+
+
+def _is_psbt_data(data):
+    """True if data loaded from the camera is a PSBT (UR, raw, base64/58/43)"""
+    from uUR import UR
+
+    if isinstance(data, UR):
+        return data.type in PSBT_UR_TYPES
+    if _starts_with_psbt_magic(data if isinstance(data, bytes) else data.encode()):
+        return True
+    if not isinstance(data, str):
+        return False
+    from krux.baseconv import base_decode
+
+    for base in (58, 43):
+        try:
+            if base_decode(data, base).startswith(PSBT_MAGIC):
+                return True
+        except:
+            # decoders raise different exception types on MaixPy
+            pass
+    return False
+
+
+def _is_psbt_file(filename):
+    """True if an SD file is a PSBT, by extension or by its first bytes"""
+    from krux.sd_card import SDHandler, PSBT_FILE_EXTENSION, B64_FILE_EXTENSION
+
+    name = filename.lower()
+    if name.endswith(PSBT_FILE_EXTENSION) or name.endswith(
+        PSBT_FILE_EXTENSION + B64_FILE_EXTENSION
+    ):
+        return True
+    try:
+        with open(SDHandler.PATH_STR % filename, "rb") as file:
+            return _starts_with_psbt_magic(file.read(7))
+    except OSError:
+        return False
+
 
 class Home(Page):
     """Home is the main menu page of the app"""
