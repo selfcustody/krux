@@ -91,7 +91,7 @@ First, calculate the SHA256 hash of the new firmware by running:
 
 Copy this hex string and turn it into a QR code using whichever QR code generator you'd like.
 
-In Krux, enter the mnemonic of your private key that will be used for signing, and go to **Sign -> Message**. Scan the QR code you generated, and you will be asked if you wish to sign the hash. Proceed, and you will be presented with a base64-encoded string containing the signature, as text and as a QR code.
+In Krux, enter the mnemonic of your private key that will be used for signing, and go to **Scan / Load** (or **Scan / Load -> Load from camera** if an SD card is inserted). Scan the QR code you generated, choose `Sign`, and you will be asked if you wish to sign the hash. Proceed, and you will be presented with a base64-encoded string containing the signature, as text and as a QR code.
 
 Take this string and create a signature file by running:
 ```bash

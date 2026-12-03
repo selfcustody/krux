@@ -1,6 +1,9 @@
 include _load-12-word-mnemonic_b.txt
 
 screenshot home-options.png
+
+# Navigate to Backup Mnemonic
+x2 press BUTTON_C
 press BUTTON_A
 
 screenshot backup-options.png
