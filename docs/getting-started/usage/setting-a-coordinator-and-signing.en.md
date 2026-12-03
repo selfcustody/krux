@@ -87,7 +87,8 @@ Alternatively, you can export the extended public keys as files to an SD card. I
 For single-sig or multisig (after loading a descriptor):
 
 - Go to `Address` on Krux.
-- List `Receive Addresses` and `Change Addresses` or use `Scan Address` to verify if addresses from your coordinator are matched by Krux.
+- List `Receive` and `Change` addresses to verify they match your coordinator.
+- Or use `Scan / Load` from the main menu to scan an address from your coordinator and check that it belongs to your wallet.
 
 <div style="clear: both"></div>
 
@@ -103,7 +104,7 @@ Once addresses are verified, send a small test amount to your wallet. Test signi
 
 2. Export the transaction as a QR code.
 
-3. On Krux, go to **Sign -> PSBT -> Load from camera**.
+3. On Krux, go to **Scan / Load** (or **Scan / Load -> Load from camera** if an SD card is inserted).
 
 4. Scan the animated QR code.
 
@@ -115,7 +116,7 @@ Once addresses are verified, send a small test amount to your wallet. Test signi
 
 Alternatively, you can use an SD card:
 
-Save the transaction as a file on an SD card. On Krux, go to **Sign -> PSBT -> Load from SD card** and `Sign to SD card`. Load the signed transaction on the coordinator and broadcast it.
+Save the transaction as a file on an SD card. On Krux, go to **Scan / Load -> Load from SD card** and `Sign to SD card`. Load the signed transaction on the coordinator and broadcast it.
 
 ### Messages
 

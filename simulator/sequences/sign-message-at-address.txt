@@ -1,13 +1,11 @@
 include _load-12-word-mnemonic.txt
 
-# Navigate to Sign
-x2 press BUTTON_C
+# Navigate to Scan / Load
 press BUTTON_A
 
 
-# Sign message, load qr code
-press BUTTON_B
-x2 press BUTTON_A
+# Load from camera (SD card inserted)
+press BUTTON_A
 
 qrcode message-at-address.png
 wait 0.1
