@@ -2032,3 +2032,54 @@ def test_load_sign_psbt_camera_back_is_silent(mocker, amigo, tdata):
 
     # "Back" is not a failure - it must not flash an error
     assert_not_flashed(ctx, "Failed to load")
+
+
+def test_is_psbt_data_accepts_psbts(mocker, m5stickv, tdata):
+    import base43
+    from uUR import UR, Types
+    from krux.baseconv import base_encode
+    from krux.pages.home_pages.home import _is_psbt_data
+
+    raw = tdata.P2WPKH_PSBT
+    assert _is_psbt_data(raw)  # raw / BBQr P
+    assert _is_psbt_data(tdata.P2WPKH_PSBT_B64)  # base64 str
+    assert _is_psbt_data(tdata.P2WPKH_PSBT_B64.encode())  # base64 bytes
+    assert _is_psbt_data(base_encode(raw, 58))  # base58
+    assert _is_psbt_data(base43.encode(raw))  # base43 (Electrum)
+    assert _is_psbt_data(UR("crypto-psbt", Types.psbt_to_cbor(raw)))
+    assert _is_psbt_data(UR("psbt", Types.psbt_to_cbor(raw)))
+
+
+def test_is_psbt_data_rejects_messages(mocker, m5stickv):
+    from uUR import UR
+    from krux.pages.home_pages.home import _is_psbt_data
+
+    for msg in [
+        "hello world",
+        b"hello world",
+        "HELLO",  # valid base43, decodes to non-PSBT bytes
+        "1af9487b14714080ce5556b4455fd06c4e0a5f719d8c0ea2b5a884e5ebfc6de7",
+        # hex hash with no 0: valid base58, decodes to non-PSBT bytes
+        "1af9487b14714181ce5556b4455fd16c4e1a5f719d8c1ea2b5a884e5ebfc6de7",
+        b"\x1a\xf9" * 16,
+        "signmessage m/84h/1h/0h/0/0 ascii:hello",
+        "",
+    ]:
+        assert not _is_psbt_data(msg), msg
+    assert not _is_psbt_data(UR("crypto-output", b"\xa0"))
+
+
+def test_is_psbt_file(mocker, m5stickv, tdata):
+    from unittest.mock import mock_open
+    from krux.pages.home_pages.home import _is_psbt_file
+
+    assert _is_psbt_file("tx.psbt")
+    assert _is_psbt_file("TX.PSBT.TXT")
+    mocker.patch("builtins.open", mock_open(read_data=tdata.P2WPKH_PSBT))
+    assert _is_psbt_file("tx.bin")
+    mocker.patch("builtins.open", mock_open(read_data=tdata.P2WPKH_PSBT_B64.encode()))
+    assert _is_psbt_file("tx.txt")  # base64 PSBT in a plain .txt
+    mocker.patch("builtins.open", mock_open(read_data=b"hello world"))
+    assert not _is_psbt_file("note.txt")  # .txt alone must not force PSBT
+    mocker.patch("builtins.open", side_effect=OSError)
+    assert not _is_psbt_file("gone.txt")
