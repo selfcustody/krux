@@ -24,7 +24,7 @@ from embit import bip32, compact, script
 from embit.networks import NETWORKS
 import binascii
 from krux.hashes import sha256, sha256d
-from krux.pages import MENU_CONTINUE, LOAD_FROM_CAMERA, LOAD_FROM_SD, Menu
+from krux.pages import MENU_CONTINUE, Menu
 from krux.pages.utils import Utils
 from krux.key import SINGLESIG_SCRIPT_PURPOSE, P2PKH, P2WPKH, P2TR, P2SH_P2WPKH
 from krux.themes import theme
@@ -52,25 +52,6 @@ SD_SIGNATURE_FOOTER = "-----END BITCOIN SIGNATURE-----"
 
 class SignMessage(Utils):
     """Message Signing user interface"""
-
-    def _load_message(self):
-        """Loads a message from camera or SD card"""
-        load_method = self.load_method()
-
-        if load_method == LOAD_FROM_CAMERA:
-            from krux.pages.qr_capture import QRCodeCapture
-
-            qr_capture = QRCodeCapture(self.ctx)
-            data, qr_format = qr_capture.qr_capture_loop()
-            if data is None:
-                return None  # user left the QR scanner
-            return (data, qr_format, "")
-        if load_method == LOAD_FROM_SD:
-            message_filename, data = self.load_file(prompt=False)
-            if not message_filename:
-                return None  # user backed out of the SD file browser
-            return (data, FORMAT_NONE, message_filename)
-        return None  # user chose Back
 
     def _is_valid_derivation_path(self, derivation_path):
         """Strictly checks if the derivation path is valid according to BIP32"""
@@ -367,13 +348,9 @@ class SignMessage(Utils):
                 False,
             )
 
-    def sign_message(self):
-        """Sign message user interface"""
-        loaded = self._load_message()
-        if loaded is None:  # user chose Back on the load menu
-            return MENU_CONTINUE
-        data, qr_format, message_filename = loaded
-
+    def sign_message(self, data, qr_format, message_filename):
+        """Sign message user interface, for a message already loaded from
+        camera or SD card (message_filename is empty for camera)"""
         if message_filename:
             signature_data = self._sign_at_address_from_sd(data)
             if signature_data:

@@ -9,7 +9,6 @@ def test_sign_message(mocker, m5stickv, tdata):
     from krux.wallet import Wallet
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
     from krux.qr import FORMAT_NONE
-    from krux.pages.qr_capture import QRCodeCapture
     from unittest.mock import mock_open, patch
 
     cases = [
@@ -138,8 +137,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             None,
             None,
         ),
-        # 7 Failed to capture message QR
-        (None, FORMAT_NONE, None, [], None, None, None),
         # 8 Message, Sign, Save to SD, No print prompt
         (
             "hello world",  # 0 data for capture_qr_code
@@ -147,7 +144,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             None,  # 2 printer
             # 3 btn_seq
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to Sign SHA256
                 BUTTON_ENTER,  # Dismiss signature info
                 BUTTON_PAGE,  # Move to "Sign to SD card"
@@ -180,10 +176,6 @@ def test_sign_message(mocker, m5stickv, tdata):
         ctx = create_ctx(mocker, case[3], wallet, case[2])
         home = SignMessage(ctx)
         mocker.patch.object(
-            QRCodeCapture, "qr_capture_loop", new=lambda self: (case[0], case[1])
-        )
-        qr_capturer = mocker.spy(QRCodeCapture, "qr_capture_loop")
-        mocker.patch.object(
             home,
             "display_qr_codes",
             new=lambda data, qr_format, title=None: ctx.input.wait_for_button(),
@@ -201,7 +193,7 @@ def test_sign_message(mocker, m5stickv, tdata):
             ) as mock_file:
 
                 # function being tested
-                home.sign_message()
+                home.sign_message(case[0], case[1], "")
 
                 mock_file.assert_has_calls(
                     [
@@ -211,9 +203,8 @@ def test_sign_message(mocker, m5stickv, tdata):
                 )
         else:
             # function being tested
-            home.sign_message()
+            home.sign_message(case[0], case[1], "")
 
-        qr_capturer.assert_called_once()
         signed_qr_message = (
             len(case[3]) > 1
             and case[3][0] == BUTTON_ENTER
@@ -237,7 +228,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
     from krux.wallet import Wallet
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
     from krux.qr import FORMAT_NONE
-    from krux.pages.qr_capture import QRCodeCapture
 
     # These edge cases will be treated as pure text and the
     # stuff `signmessage <derivation> ascii:<message>` will
@@ -301,19 +291,7 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
         mocker.spy(message_signer, "_is_valid_derivation_path")
         mocker.spy(message_signer, "_display_and_export_pubkey")
         mocker.spy(message_signer, "display_qr_codes")
-        mocker.patch.object(
-            QRCodeCapture,
-            "qr_capture_loop",
-            new=lambda self: (
-                case[1],
-                FORMAT_NONE,
-            ),
-        )
-
-        qr_capturer = mocker.spy(QRCodeCapture, "qr_capture_loop")
-
-        message_signer.sign_message()
-        qr_capturer.assert_called_once()
+        message_signer.sign_message(case[1], FORMAT_NONE, "")
 
         # ensure _is_valid_derivation_path was called with expected derivation
         message_signer._is_valid_derivation_path.assert_called_once_with(case[2])
@@ -339,7 +317,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
     from krux.qr import FORMAT_NONE
     from krux.themes import theme
-    from krux.pages.qr_capture import QRCodeCapture
 
     cases = [
         # Button sequence
@@ -351,7 +328,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         # Signature
         (  # 0 - Sign P2WPKH Mainnet
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -366,7 +342,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 1 - Sign P2WPKH Testnet
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -381,7 +356,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 2 - Sign P2TR Mainnet
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -396,7 +370,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 3 - Sign Legacy Mainnet
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -411,7 +384,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 4 - Sign Nested Segwit Mainnet
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -426,7 +398,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 5 - Sign P2WPKH Mainnet - Save to SD card
             [
-                BUTTON_ENTER,  # Confirm load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Dismiss signature
                 BUTTON_PAGE,  # Sign to SD card
@@ -443,8 +414,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 6 - Sign P2WPKH Mainnet - Load from and save to SD card
             [
-                BUTTON_PAGE,  # Load from SD card
-                BUTTON_ENTER,  # Press load from SD card
                 # file loaded by mock
                 BUTTON_ENTER,  # Confirm message sign at addr
                 BUTTON_ENTER,  # Dismiss signature
@@ -462,8 +431,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
         ),
         (  # 7 - Sign empty - Load from and save to SD card
             [
-                BUTTON_PAGE,  # Load from SD card
-                BUTTON_ENTER,  # Press load from SD card
                 # file loaded by mock
                 BUTTON_ENTER,  # confirm SHA256 Sign
                 BUTTON_ENTER,  # Dismiss signature
@@ -492,20 +459,6 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
 
         if case[1]:
             mocker.spy(message_signer, "display_qr_codes")
-            mocker.patch.object(
-                QRCodeCapture,
-                "qr_capture_loop",
-                new=lambda self: (
-                    case[1],
-                    FORMAT_NONE,
-                ),
-            )
-            qr_capturer = mocker.spy(QRCodeCapture, "qr_capture_loop")
-        mocker.patch.object(message_signer, "has_sd_card", new=lambda: True)
-        if case[2] is not None:  # Load from SD card
-            mocker.patch.object(
-                message_signer, "load_file", return_value=("signmessage.txt", case[2])
-            )
 
         # SD available
         mocker.patch.object(message_signer, "has_sd_card", new=lambda: True)
@@ -516,9 +469,10 @@ def test_sign_message_at_address(mocker, m5stickv, tdata):
             new=mocker.MagicMock(return_value=["somefile", "otherfile"]),
         )
 
-        message_signer.sign_message()
-
-        qr_capturer.assert_called_once()
+        if case[2] is not None:  # Loaded from SD card
+            message_signer.sign_message(case[2], FORMAT_NONE, "signmessage.txt")
+        else:
+            message_signer.sign_message(case[1], FORMAT_NONE, "")
 
         if case[2] != b"":
             ctx.display.draw_hcentered_text.assert_has_calls(
@@ -571,63 +525,14 @@ def test_load_from_sd_card(mocker, m5stickv, tdata):
     # test sign at address with binary content (it can't be decoded to UTF8 and it is not sign to address)
     sign_msg._sign_at_address_from_sd(file_content) == None
 
-    # mock load of file
-    sign_msg._load_message = lambda: (file_content, FORMAT_NONE, filename)
-
     mocker.spy(sign_msg, "_export_signature")
     mocker.spy(sign_msg, "_export_to_qr")
 
     # Successful sign a binary (that can't be decoded) from sd card
-    sign_msg.sign_message()
+    sign_msg.sign_message(file_content, FORMAT_NONE, filename)
 
     # Assert signature sucessfully exported to QR
     sign_msg._export_signature.assert_called()
     sign_msg._export_to_qr.assert_called()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
-
-
-def test_sign_message_sd_back_is_silent(mocker, m5stickv, tdata):
-    from krux.pages.home_pages.sign_message_ui import SignMessage
-    from krux.pages import MENU_CONTINUE
-    from krux.wallet import Wallet
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE
-
-    btn_seq = [
-        BUTTON_PAGE,  # Go to "Load from SD card"
-        BUTTON_ENTER,  # Select "Load from SD card"
-    ]
-
-    wallet = Wallet(tdata.SINGLESIG_SIGNING_KEY)
-    ctx = create_ctx(mocker, btn_seq, wallet)
-    sign_msg = SignMessage(ctx)
-    mocker.patch.object(sign_msg, "has_sd_card", new=lambda: True)
-    # user backed out of the SD file browser
-    mocker.patch.object(sign_msg, "load_file", return_value=("", None))
-
-    assert sign_msg.sign_message() == MENU_CONTINUE
-    assert ctx.input.wait_for_button.call_count == len(btn_seq)
-
-    # "Back" is not a failure - it must not flash an error
-    assert_not_flashed(ctx, "Failed to load")
-
-
-def test_sign_message_camera_back_is_silent(mocker, m5stickv, tdata):
-    from krux.pages.home_pages.sign_message_ui import SignMessage
-    from krux.pages import MENU_CONTINUE
-    from krux.pages.qr_capture import QRCodeCapture
-    from krux.wallet import Wallet
-    from krux.input import BUTTON_ENTER
-
-    btn_seq = []
-
-    wallet = Wallet(tdata.SINGLESIG_SIGNING_KEY)
-    ctx = create_ctx(mocker, btn_seq, wallet)
-    # user left the QR scanner without scanning anything
-    mocker.patch.object(QRCodeCapture, "qr_capture_loop", new=lambda self: (None, None))
-
-    assert SignMessage(ctx).sign_message() == MENU_CONTINUE
-    assert ctx.input.wait_for_button.call_count == len(btn_seq)
-
-    # "Back" is not a failure - it must not flash an error
-    assert_not_flashed(ctx, "Failed to load")
