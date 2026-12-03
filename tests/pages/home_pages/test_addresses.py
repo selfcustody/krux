@@ -408,7 +408,6 @@ def test_list_disable_change_address(mocker, m5stickv, tdata):
         BUTTON_ENTER,  # click change addr to enter list_address_type (nothing happen - disabled)
         BUTTON_PAGE,  # move to back
         BUTTON_ENTER,  # exit menu
-        BUTTON_PAGE,  # move to export
         BUTTON_PAGE,  # move to back
         BUTTON_ENTER,  # exit screen
     ]
@@ -440,7 +439,6 @@ def test_scan_disable_change_address(mocker, m5stickv, tdata):
         BUTTON_PAGE,  # move to back
         BUTTON_ENTER,  # exit menu
         BUTTON_PAGE,  # move to list addr
-        BUTTON_PAGE,  # move to export addr
         BUTTON_PAGE,  # move to back
         BUTTON_ENTER,  # exit screen
     ]
@@ -467,9 +465,7 @@ def test_export_disabled(mocker, m5stickv, tdata):
 
     btn_seq = [
         BUTTON_PAGE,  # move to list addr
-        BUTTON_PAGE,  # move to export addr
-        BUTTON_ENTER,  # click export (nothing happen - disabled)
-        BUTTON_PAGE,  # move to back
+        BUTTON_PAGE,  # move to back (export hidden without SD card)
         BUTTON_ENTER,  # exit screen
     ]
     wallet = Wallet(tdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH)
@@ -1217,6 +1213,23 @@ def test_scan_address_wrong_qr_format_still_fails(mocker, m5stickv, tdata):
     assert any(
         c.args[0] == "Failed to load" for c in ctx.display.flash_text.call_args_list
     )
+
+
+def test_addresses_menu_sd_item(mocker, m5stickv, tdata):
+    import pytest
+    from krux.pages.home_pages import addresses
+    from krux.wallet import Wallet
+    from tests.pages import capture_menus, menu_labels, MenuCaptured
+
+    for has_sd in (False, True):
+        ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_12_WORD_KEY))
+        page = addresses.Addresses(ctx)
+        mocker.patch.object(page, "has_sd_card", return_value=has_sd)
+        menus = capture_menus(mocker, addresses)
+
+        with pytest.raises(MenuCaptured):
+            page.addresses_menu()
+        assert ("Export Addresses" in menu_labels(menus[-1])) == has_sd
 
 
 def test_verify_address_direct(mocker, m5stickv, tdata):
