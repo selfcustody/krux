@@ -429,18 +429,13 @@ class Home(Page):
         return WalletDescriptor(self.ctx).load_wallet(wallet_data, qr_format, persisted)
 
     def _sign_menu(self, signer, psbt_filename, outputs):
-        submenu = Menu(
-            self.ctx,
-            [
-                (t("Review Again"), lambda: None),
-                (t("Sign to QR code"), lambda: None),
-                (
-                    t("Sign to SD card"),
-                    None if not self.has_sd_card() else lambda: None,
-                ),
-            ],
-            back_status=lambda: None,
-        )
+        items = [
+            (t("Review Again"), lambda: None),
+            (t("Sign to QR code"), lambda: None),
+        ]
+        if self.has_sd_card():
+            items.append((t("Sign to SD card"), lambda: None))
+        submenu = Menu(self.ctx, items, back_status=lambda: None)
         index, _ = submenu.run_loop()
 
         while index == 0:  # Review PSBT

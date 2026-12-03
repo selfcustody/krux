@@ -266,14 +266,18 @@ class SignMessage(Utils):
         address="",
     ):
         """Exports the message signature to a QR code or SD card"""
+        pubkey = binascii.hexlify(self.ctx.wallet.key.account.sec()).decode()
+        at_address = address != ""
+
+        if not self.has_sd_card():
+            self._export_to_qr(sig, pubkey, qr_format, at_address)
+            return MENU_CONTINUE
+
         submenu = Menu(
             self.ctx,
             [
                 (t("Sign to QR code"), lambda: None),
-                (
-                    t("Sign to SD card"),
-                    None if not self.has_sd_card() else lambda: None,
-                ),
+                (t("Sign to SD card"), lambda: None),
             ],
             back_status=lambda: None,
         )
@@ -282,10 +286,7 @@ class SignMessage(Utils):
         if index == submenu.back_index:
             return MENU_CONTINUE
 
-        pubkey = binascii.hexlify(self.ctx.wallet.key.account.sec()).decode()
-
         if index == 0:  # QR
-            at_address = address != ""
             self._export_to_qr(sig, pubkey, qr_format, at_address)
         elif self.has_sd_card():  # SD
             self._export_to_sd(sig, pubkey, message_filename, message, address)
@@ -354,20 +355,18 @@ class SignMessage(Utils):
     def sign_message(self, data, qr_format, message_filename):
         """Sign message user interface, for a message already loaded from
         camera or SD card (message_filename is empty for camera)"""
+        data = data.encode() if isinstance(data, str) else data
+        signature_data = None
         if message_filename:
             signature_data = self._sign_at_address_from_sd(data)
-            if signature_data:
-                sig, message, address = signature_data
-                self._export_signature(
-                    sig, FORMAT_NONE, message_filename, message, address
-                )
-                return MENU_CONTINUE
-
-        data = data.encode() if isinstance(data, str) else data
-        signature_data = self._sign_at_address_from_qr(data)
+        else:
+            signature_data = self._sign_at_address_from_qr(data)
         if signature_data:
             sig, message, address = signature_data
-            self._export_signature(sig, qr_format, message_filename, message, address)
+            if sig is not None:
+                self._export_signature(
+                    sig, qr_format, message_filename, message, address
+                )
             return MENU_CONTINUE
         sig = self.sign_standard_message(data)
         if sig:

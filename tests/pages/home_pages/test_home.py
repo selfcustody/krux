@@ -2157,6 +2157,21 @@ def test_pre_load_psbt_warn_clears_display(mocker, m5stickv, tdata):
     assert names.index("clear") < names.index("draw_centered_text")
 
 
+def test_sign_menu_hides_sd_without_card(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, _ = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER], False
+    )
+    signer = mocker.MagicMock()
+
+    # Review Again > Sign to QR code > Back (no "Sign to SD card" in between)
+    assert home._sign_menu(signer, "", []) == MENU_CONTINUE
+    signer.sign.assert_not_called()
+    assert ctx.input.wait_for_button.call_count == 3
+
+
 XPUB_DESC = (
     "wpkh([00000000/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3"
     "XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)"

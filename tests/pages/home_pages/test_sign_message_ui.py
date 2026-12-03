@@ -22,7 +22,6 @@ def test_sign_message(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,  # Hex Public Key Text
                 BUTTON_ENTER,  # PK QR code
@@ -42,7 +41,6 @@ def test_sign_message(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,  # Hex Public Key Text
                 BUTTON_ENTER,  # PK QR code
@@ -59,7 +57,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             [
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,  # Hex Public Key Text
                 BUTTON_ENTER,  # PK QR code
@@ -76,7 +73,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             [
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,  # Hex Public Key Text
                 BUTTON_ENTER,  # PK QR code
@@ -94,7 +90,6 @@ def test_sign_message(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,  # Print - Yes
                 BUTTON_ENTER,  # Hex Public Key Text
@@ -114,7 +109,6 @@ def test_sign_message(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_PAGE,  # Print - No
                 BUTTON_ENTER,  # Hex Public Key Text
@@ -137,7 +131,7 @@ def test_sign_message(mocker, m5stickv, tdata):
             None,
             None,
         ),
-        # 8 Message, Sign, Save to SD, No print prompt
+        # 7 Message, Sign, Save to SD, No print prompt
         (
             "hello world",  # 0 data for capture_qr_code
             FORMAT_NONE,  # 1 qr_format for capture_qr_code
@@ -238,7 +232,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
             [
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,
                 BUTTON_ENTER,
@@ -252,7 +245,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
             [
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,
                 BUTTON_ENTER,
@@ -266,7 +258,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
             [
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
-                BUTTON_ENTER,  # Sign to QR code
                 BUTTON_ENTER,  # Check QR code
                 BUTTON_ENTER,
                 BUTTON_ENTER,
@@ -511,7 +502,6 @@ def test_load_from_sd_card(mocker, m5stickv, tdata):
     btn_seq = [
         BUTTON_ENTER,  # Confirm to Sign SHA
         BUTTON_ENTER,  # Check signature
-        BUTTON_ENTER,  # Sign to QR code
         BUTTON_ENTER,  # Check QR code
         BUTTON_ENTER,  # Hex Public Key Text
         BUTTON_ENTER,  # PK QR code
@@ -538,6 +528,44 @@ def test_load_from_sd_card(mocker, m5stickv, tdata):
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
 
 
+def test_export_signature_no_sd_goes_to_qr(mocker, m5stickv, tdata):
+    from krux.pages.home_pages.sign_message_ui import SignMessage
+    from krux.pages import MENU_CONTINUE
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_SIGNING_KEY))
+    signer = SignMessage(ctx)
+    mocker.patch.object(signer, "has_sd_card", return_value=False)
+    export_to_qr = mocker.patch.object(signer, "_export_to_qr")
+
+    assert signer._export_signature(b"sig", FORMAT_NONE) == MENU_CONTINUE
+    export_to_qr.assert_called_once()
+    ctx.input.wait_for_button.assert_not_called()
+
+
+def test_sign_at_address_decline_no_sd(mocker, m5stickv, tdata):
+    from krux.pages.home_pages.sign_message_ui import SignMessage
+    from krux.pages import MENU_CONTINUE
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    for data, filename in [
+        (b"signmessage m/84h/0h/0h/0/0 ascii:hello", ""),
+        (b"hello\nm/84h/0h/0h/0/0\nP2WPKH", "msg.txt"),
+    ]:
+        ctx = create_ctx(mocker, [BUTTON_PAGE], Wallet(tdata.SINGLESIG_SIGNING_KEY))
+        mocker.patch.object(ctx.display, "width", new=lambda: 135)
+        signer = SignMessage(ctx)
+        mocker.patch.object(signer, "has_sd_card", return_value=False)
+        export = mocker.patch.object(signer, "_export_signature")
+
+        assert signer.sign_message(data, FORMAT_NONE, filename) == MENU_CONTINUE
+        export.assert_not_called()
+        assert ctx.input.wait_for_button.call_count == 1
+
+
 def test_sign_at_address_short_input_falls_back(mocker, m5stickv, tdata):
     """bare "signmessage" and paths without an address index are signed
     as a standard message"""
@@ -549,6 +577,8 @@ def test_sign_at_address_short_input_falls_back(mocker, m5stickv, tdata):
         (b"signmessage", ""),
         (b"signmessage m/84h/0h/0h ascii:hi", ""),
         (b"hi\nm/84h\np2wpkh", "msg.txt"),
+        # the QR signmessage format is not read from SD files
+        (b"signmessage m/84h/0h/0h/0/0 ascii:hello\n", "msg.txt"),
     ]:
         ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_SIGNING_KEY))
         signer = SignMessage(ctx)
