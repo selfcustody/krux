@@ -13707,6 +13707,46 @@ def test_upgrade_fails_when_sig_is_bad(mocker, m5stickv, mock_success_input_cls,
     )
 
 
+def test_upgrade_fails_sig_not_match_firmware(
+    mocker, multiple_devices, mock_success_input_cls, tdata
+):
+    from krux import firmware
+
+    tampered = bytearray(tdata.TEST_FIRMWARE)
+    tampered[0] ^= 0x01
+    mocker.patch(
+        "builtins.open",
+        new=get_mock_open(
+            {
+                SD_FIRMWARE_PATH: bytes(tampered),
+                SD_FIRMWARE_SIG_PATH: tdata.TEST_FIRMWARE_SIG,
+            }
+        ),
+    )
+    mocker.patch(
+        "os.stat",
+        new=mocker.MagicMock(return_value=True),
+    )
+    display_mocker = mocker.patch("krux.firmware.display", new=mocker.MagicMock())
+    mocker.patch("krux.firmware.Input", new=mock_success_input_cls)
+    mocker.patch("krux.firmware.SIGNER_PUBKEY", tdata.TEST_SIGNER_PUBKEY)
+
+    mocker.patch.object(
+        firmware, "find_active_firmware", side_effect=tdata.TEST_SECTOR_CASES[0]
+    )
+
+    firmware.is_version_greater = lambda filename: "00.00.0"
+    verify_spy = mocker.spy(firmware.ec.PublicKey, "verify")
+
+    assert not firmware.upgrade()
+    verify_spy.assert_called_once()
+
+    assert verify_spy.spy_return is False
+    display_mocker.flash_text.assert_called_once_with(
+        "Bad signature", firmware.theme.error_color
+    )
+
+
 def test_upgrade_fails_when_both_sectors_missing_active_firmware(
     mocker, m5stickv, mock_success_input_cls, tdata
 ):
