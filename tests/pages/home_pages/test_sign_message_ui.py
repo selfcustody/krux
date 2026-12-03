@@ -20,7 +20,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             None,  # 2 printer
             # 3 btn_seq
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
@@ -41,7 +40,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             None,
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
@@ -60,7 +58,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             None,
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -78,7 +75,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             None,
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -96,7 +92,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             MockPrinter(),
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
@@ -117,7 +112,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             MockPrinter(),
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Raw hash warning - Proceed
                 BUTTON_ENTER,  # Confirm to Sign SHA
                 BUTTON_ENTER,  # Check signature
@@ -138,7 +132,6 @@ def test_sign_message(mocker, m5stickv, tdata):
             FORMAT_NONE,
             None,
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_PAGE,  # Decline raw hash warning
             ],
             None,
@@ -146,7 +139,7 @@ def test_sign_message(mocker, m5stickv, tdata):
             None,
         ),
         # 7 Failed to capture message QR
-        (None, FORMAT_NONE, None, [BUTTON_ENTER], None, None, None),
+        (None, FORMAT_NONE, None, [], None, None, None),
         # 8 Message, Sign, Save to SD, No print prompt
         (
             "hello world",  # 0 data for capture_qr_code
@@ -253,7 +246,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
     cases = [
         (
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -268,7 +260,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
         ),
         (
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -283,7 +274,6 @@ def test_sign_message_invalid_derivations(mocker, m5stickv, tdata):
         ),
         (  # 2 - QR invalid (empty segment)
             [
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Confirm to sign message
                 BUTTON_ENTER,  # Check signature
                 BUTTON_ENTER,  # Sign to QR code
@@ -629,7 +619,7 @@ def test_sign_message_camera_back_is_silent(mocker, m5stickv, tdata):
     from krux.wallet import Wallet
     from krux.input import BUTTON_ENTER
 
-    btn_seq = [BUTTON_ENTER]  # Select "Load from camera"
+    btn_seq = []
 
     wallet = Wallet(tdata.SINGLESIG_SIGNING_KEY)
     ctx = create_ctx(mocker, btn_seq, wallet)
