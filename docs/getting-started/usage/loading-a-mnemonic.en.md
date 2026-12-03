@@ -49,7 +49,7 @@ Retrieve an [encrypted mnemonic previously stored](./navigating-the-main-menu.md
 <img src="../../../img/maixpy_m5stickv/load-mnemonic-other-formats-250.png" align="right" class="m5stickv">
 <img src="../../../img/maixpy_amigo/load-mnemonic-other-formats-300.png" align="right" class="amigo">
 
-Specialist backup formats are grouped in one menu: `Tinyseed (scan)`, `Binary Grid (manual)`, `OneKey KeyTag (scan)`, `Binary Grid (scan)`, `Word Numbers`, and `Stackbit 1248`.
+Specialist backup formats are grouped in one menu: `Tinyseed (scan)`, `Binary Grid (manual)`, `OneKey KeyTag (scan)`, `Binary Grid (scan)`, `Word Numbers`, `Stackbit 1248 (manual)`, and `Stackbit 1248 (scan)`.
 
 <div style="clear: both"></div>
 
@@ -97,7 +97,7 @@ Word numbers can also be entered in hexadecimal from `0x1` to `0x800`, or in oct
 
 <div style="clear: both"></div>
 
-#### Stackbit 1248
+#### Stackbit 1248 (manual)
 
 <img src="../../../img/maixpy_m5stickv/load-mnemonic-via-stackbit-filled-250.png" align="right" class="m5stickv">
 <img src="../../../img/maixpy_amigo/load-mnemonic-via-stackbit-filled-300.png" align="right" class="amigo">
@@ -105,6 +105,12 @@ Word numbers can also be entered in hexadecimal from `0x1` to `0x800`, or in oct
 Enter each BIP39 word number with the [Stackbit 1248](https://stackbit.me/produto/stackbit-1248/) backup method. Each digit is the sum of marked values 1, 2, 4, or 8. For example, word number 1268 uses `(1)(2)(2,4)(8)`.
 
 <div style="clear: both"></div>
+
+#### Stackbit 1248 (scan)
+
+Krux can also scan a completed Stackbit 1248 plate with its camera. Place the plate over a black background and fill the marked dots with black to improve contrast. The capture is automatic. For 24 words, Krux captures words 1-12 first, then asks you to turn the plate to scan words 13-24.
+
+A reading is only accepted when every digit is valid, the checksum matches and the same reading repeats over several frames. Review the words before loading them, and edit any word that was read wrong.
 
 ## Confirm Wallet Setup
 ### Confirm Mnemonic Words

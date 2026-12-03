@@ -170,8 +170,8 @@ x2 press BUTTON_A
 x2 press BUTTON_B
 press BUTTON_A
 
-# Return to previous menu
-press BUTTON_B
+# Return to previous menu, past Stackbit 1248 (scan)
+x2 press BUTTON_B
 press BUTTON_A
 
 # Navigate to storage options
