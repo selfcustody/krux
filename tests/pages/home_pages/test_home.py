@@ -601,8 +601,7 @@ def test_load_address_view(mocker, amigo, tdata):
         BUTTON_PAGE,  # Go to change
         BUTTON_PAGE,  # Go to Back
         BUTTON_ENTER,  # Exit menu
-        BUTTON_PAGE,  # Go to export
-        BUTTON_PAGE,  # Go to Back
+        BUTTON_PAGE,  # Go to Back (export hidden without SD card)
         BUTTON_ENTER,  # Exit
     ]
 

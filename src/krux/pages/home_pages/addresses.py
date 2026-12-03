@@ -50,27 +50,24 @@ class Addresses(Page):
             self.flash_error(t("Please load a wallet output descriptor"))
             return MENU_CONTINUE
 
-        submenu = Menu(
-            self.ctx,
-            [
-                (
-                    t("Scan Address"),
-                    lambda: self._receive_change_menu(self.scan_address),
-                ),
-                (
-                    t("List Addresses"),
-                    lambda: self._receive_change_menu(self.list_address_type),
-                ),
+        items = [
+            (
+                t("Scan Address"),
+                lambda: self._receive_change_menu(self.scan_address),
+            ),
+            (
+                t("List Addresses"),
+                lambda: self._receive_change_menu(self.list_address_type),
+            ),
+        ]
+        if self.has_sd_card():
+            items.append(
                 (
                     t("Export Addresses"),
-                    (
-                        None
-                        if not self.has_sd_card()
-                        else lambda: self._receive_change_menu(self.export_address)
-                    ),
-                ),
-            ],
-        )
+                    lambda: self._receive_change_menu(self.export_address),
+                )
+            )
+        submenu = Menu(self.ctx, items)
         submenu.run_loop()
         return MENU_CONTINUE
 
