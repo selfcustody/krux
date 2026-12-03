@@ -110,14 +110,13 @@ class Page:
 
     def load_method(self):
         """Prompts user to choose a method to load data from"""
+        if not self.has_sd_card():
+            return LOAD_FROM_CAMERA
         load_menu = Menu(
             self.ctx,
             [
                 (t("Load from camera"), lambda: None),
-                (
-                    t("Load from SD card"),
-                    None if not self.has_sd_card() else lambda: None,
-                ),
+                (t("Load from SD card"), lambda: None),
             ],
             back_status=lambda: None,
         )
