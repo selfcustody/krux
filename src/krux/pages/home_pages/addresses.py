@@ -224,7 +224,8 @@ class Addresses(Page):
             return
 
         default_filename = "Receive" if addr_type == 0 else "Change"
-        default_filename += "-" + self.ctx.wallet.key.fingerprint_hex_str()
+        if self.ctx.wallet.key:
+            default_filename += "-" + self.ctx.wallet.key.fingerprint_hex_str()
         save_page = SaveFile(self.ctx)
         filename = save_page.set_filename(
             default_filename,

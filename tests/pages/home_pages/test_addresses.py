@@ -1306,3 +1306,34 @@ def test_verify_address_both_branches_count_and_highlight(mocker, m5stickv, tdat
     addresses.verify_address(change_addr)
     highlighted = [call.args[2] for call in highlight.call_args_list]
     assert highlighted == [format_address(change_addr)]
+
+
+def test_export_address_without_key(mocker, m5stickv, tdata):
+    # Tools > Descriptor Addresses loads a descriptor with no key
+    from krux.pages.home_pages.addresses import Addresses
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.wallet import Wallet
+    from unittest.mock import mock_open, patch
+
+    btn_seq = [
+        BUTTON_PAGE_PREV,  # move to go
+        BUTTON_ENTER,  # enter confirm index 0
+        BUTTON_PAGE_PREV,  # move to go
+        BUTTON_ENTER,  # enter confirm quantity 50
+        BUTTON_PAGE_PREV,  # move to go
+        BUTTON_ENTER,  # enter confirm filename Receive
+    ]
+    wallet = Wallet(tdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH)
+    wallet.key = None
+    ctx = create_ctx(mocker, btn_seq, wallet, None)
+    mocker.patch("os.listdir", return_value=[])
+    set_filename = mocker.spy(
+        __import__("krux.pages.file_operations", fromlist=["SaveFile"]).SaveFile,
+        "set_filename",
+    )
+
+    m = mock_open()
+    with patch("builtins.open", m):
+        Addresses(ctx).export_address(0)
+        m().write.assert_any_call("0,tb1q4fhuxhrmz26kkuxxwataqw323cs2l3mgerz6kp\n")
+    assert set_filename.call_args[0][1] == "Receive"
