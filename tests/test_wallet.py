@@ -2175,3 +2175,90 @@ def test_wallet_load_rejects_descriptor_m_greater_than_n(mocker, m5stickv):
     wallet = Wallet(None)
     with pytest.raises(ValueError, match="m .* exceeds n"):
         wallet.load("fake_data", 0)
+
+
+def test_parse_key_value_file_per_key_derivation(m5stickv):
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = """
+    Name: Mixed Paths
+    Policy: 2 of 3
+    Format: P2WSH
+
+    Derivation: m/48'/0'/0'/2'
+    55F8FC5D: xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+    Derivation: m/48'/0'/1'/2'
+    3E15470D: xpub6FMHmuBSAkS8HJCksXVs55u9fpfzT9UMVHVhaWLLTT2s6pjsYPKDMhA7fQJTRWWdsHmMzDH7PJy277garrk4mWnvJu6xARhgaV69xNeBKr3
+
+    Derivation: m/48'/0'/2'/2'
+    D3A80C8B: xpub6DwGn5EP5eKg4SF8oxqfghcgiHaNz5n4rPFPrKwsWuuJykbrTbPSJ92jC6GuGLd2Vqeg6fGZyTwr51oCD7qGEu7CG5ZU7qeUQabNh4WuznF
+    """
+
+    descriptor, label = parse_key_value_file(wallet_data)
+
+    assert label == "Mixed Paths"
+    assert [str(key.origin) for key in descriptor.keys] == [
+        "d3a80c8b/48h/0h/2h/2h",
+        "55f8fc5d/48h/0h/0h/2h",
+        "3e15470d/48h/0h/1h/2h",
+    ]
+
+
+def test_parse_key_value_file_p2wsh_p2sh_format(m5stickv, tdata):
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = tdata.BLUEWALLET_MULTISIG_NESTED_WALLET_DATA.replace(
+        "Format: P2SH-P2WSH", "Format: P2WSH-P2SH"
+    )
+    assert "P2WSH-P2SH" in wallet_data
+
+    descriptor, _ = parse_key_value_file(wallet_data)
+    expected, _ = parse_key_value_file(tdata.BLUEWALLET_MULTISIG_NESTED_WALLET_DATA)
+    assert descriptor.to_string() == expected.to_string()
+
+
+@pytest.mark.parametrize(
+    "network, derivation, keys",
+    [
+        (
+            "main",
+            "m/48'/0'/0'/1'",
+            [
+                "Ypub6k47kSfuKecPKPp1b6QUfjHUB33pv9pj7NzqayM3BnvtswtrZuS7PxCUbg1iL6HT5MPW5q7kwh9mN47TsKSZ3vtiTegfzkvnn81GCrgJMiA",
+                "Ypub6kkjXJPS2yVXTmSEsmijKJkanJdYmgsiNfa11FGo8iat8ya54STWddKZ8YGhrbHtoHbkdHtZn83vE49GTocFUVGZ8KeN39tcu68rXRpEN54",
+                "Ypub6m3ty1NQX8oxy4gBj6xfK5WCwCYWeqAFmgBC6YBp3nkhLFvPxSYRZDEhjzPVSyE2joMcTTsfFZptzTzYoVrbaDY9X4yRdHTvoiWVoZnzPgf",
+            ],
+        ),
+        (
+            "test",
+            "m/48'/1'/0'/1'",
+            [
+                "Upub5S1XeY8eWEh9EbBehzRxbBS6m13QHsxhdDi6dXaWQq66VTbJkrS6LZvDSkrC8ATLBd7dSJDWmP1EaYMFoT2PuCSghwLvBRC3kqzEKXfWFFK",
+                "Upub5SQVsFnjhSMV22Cu9HtzExzqr4ViHCuJyVM4uyrfQn3iXmTt7ySS2HVxaWFqjwgK7M6Q7qFoFZe8pB9LQx51B7XhKEB57wHB1LxACPbkdxC",
+                "Upub5TduW179P3rcW2BriYLVHekGnpBwAfiL41NvZrBLdJxXn14osP8dVRej2CTz1esEF6G2zzyKJkiRLgVd7NvnRuh1PfasULe7Rs1DkqQ5TdQ",
+            ],
+        ),
+    ],
+    ids=["Ypub", "Upub"],
+)
+def test_load_nested_multisig_file_with_slip132_keys(
+    m5stickv, network, derivation, keys
+):
+    from embit.networks import NETWORKS
+    from krux.key import P2SH_P2WSH
+    from krux.qr import FORMAT_NONE
+    from krux.wallet import Wallet
+
+    wallet_data = "Name: Nested\nPolicy: 2 of 3\nFormat: P2SH-P2WSH\n"
+    wallet_data += "Derivation: %s\n" % derivation
+    for fingerprint, key in zip(["55F8FC5D", "3E15470D", "D3A80C8B"], keys):
+        wallet_data += "%s: %s\n" % (fingerprint, key)
+
+    wallet = Wallet(None)
+    wallet.load(wallet_data, FORMAT_NONE)
+
+    assert wallet.is_multisig()
+    assert wallet.policy["type"] == P2SH_P2WSH
+    assert wallet.policy["m"] == 2 and wallet.policy["n"] == 3
+    assert wallet.descriptor.keys[0].key.version == NETWORKS[network]["Ypub"]
