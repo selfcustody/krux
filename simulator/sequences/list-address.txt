@@ -6,10 +6,6 @@ press BUTTON_A
 
 screenshot address-menu.png
 
-# List addr
-press BUTTON_B
-press BUTTON_A
-
 # Receive Address
 press BUTTON_A
 screenshot list-address-receive.png

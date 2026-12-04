@@ -178,7 +178,6 @@ translation_array = [
     "Longitud:",
     "Retraso de Línea",
     "Línea:",
-    "Listar direcciones",
     "Importar Mnemónico",
     "Cargar Cartera",
     "¿Cargar un descriptor de monedero de confianza para ver las direcciones?",

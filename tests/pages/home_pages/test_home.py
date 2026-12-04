@@ -588,8 +588,6 @@ def test_load_address_view(mocker, amigo, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV, BUTTON_PAGE
 
     BTN_SEQUENCE = [
-        BUTTON_PAGE,  # Go to List addr
-        BUTTON_ENTER,  # Enter list addr
         BUTTON_ENTER,  # List receive addr
         BUTTON_ENTER,  # See first receive addr in QR
         BUTTON_ENTER,  # Exit QR display - will go to QR viewer menu options
@@ -598,8 +596,6 @@ def test_load_address_view(mocker, amigo, tdata):
         BUTTON_PAGE_PREV,  # Go to Back list addr
         BUTTON_ENTER,  # Exit list Addr menu
         BUTTON_PAGE,  # Go to change
-        BUTTON_PAGE,  # Go to Back
-        BUTTON_ENTER,  # Exit menu
         BUTTON_PAGE,  # Go to Back (export hidden without SD card)
         BUTTON_ENTER,  # Exit
     ]

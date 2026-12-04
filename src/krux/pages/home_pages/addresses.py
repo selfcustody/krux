@@ -24,7 +24,6 @@ import gc
 from krux.display import BOTTOM_PROMPT_LINE
 from krux.krux_settings import t
 from krux.settings import THIN_SPACE
-from krux.qr import FORMAT_NONE
 from krux.pages import (
     Page,
     Menu,
@@ -39,7 +38,7 @@ EXPORT_ADDRESS_LIMIT = SCAN_ADDRESS_LIMIT * 100
 
 
 class Addresses(Page):
-    """UI to show and scan wallet addresses"""
+    """UI to list, export and verify wallet addresses"""
 
     def addresses_menu(self):
         """Handler for the 'address' menu item"""
@@ -50,14 +49,18 @@ class Addresses(Page):
             self.flash_error(t("Please load a wallet output descriptor"))
             return MENU_CONTINUE
 
-        items = [
+        items = []
+        if self.ctx.wallet.key is None:
+            items.append((t("Scan Address"), self.scan_address))
+        items += [
+            (t("Receive"), self.list_address_type),
             (
-                t("Scan Address"),
-                lambda: self._receive_change_menu(self.scan_address),
-            ),
-            (
-                t("List Addresses"),
-                lambda: self._receive_change_menu(self.list_address_type),
+                t("Change"),
+                (
+                    None
+                    if not self.ctx.wallet.has_change_addr()
+                    else lambda: self.list_address_type(1)
+                ),
             ),
         ]
         if self.has_sd_card():
@@ -284,37 +287,6 @@ class Addresses(Page):
                 if addr_highlighted:
                     break
 
-    def scan_address(self, addr_type=0):
-        """Handler for the 'receive' or 'change' menu item"""
-        from krux.pages.qr_capture import QRCodeCapture
-        from krux.pages.encryption_ui import decrypt_kef
-
-        qr_capture = QRCodeCapture(self.ctx)
-        data, qr_format = qr_capture.qr_capture_loop()
-        if data is None:  # user left the QR scanner
-            return MENU_CONTINUE
-        if qr_format != FORMAT_NONE:
-            self.flash_error(t("Failed to load"))
-            return MENU_CONTINUE
-
-        try:
-            data = decrypt_kef(self.ctx, data)
-
-            # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
-            try:
-                data = data.decode()
-            except:
-                self.flash_error(t("Failed to load"))
-                return MENU_CONTINUE
-        except KeyError:
-            self.flash_error(t("Failed to decrypt"))
-            return MENU_CONTINUE
-        except ValueError:
-            # ValueError=not KEF or declined to decrypt
-            pass
-
-        return self.verify_address(data, addr_type)
-
     def _find_address(self, addr, start, branches):
         """Returns (branch, index) of addr in the next SCAN_ADDRESS_LIMIT
         addresses of each branch, or None"""
@@ -328,9 +300,30 @@ class Addresses(Page):
                     return branch, start + i
         return None
 
-    def verify_address(self, data, addr_type=None):
-        """Shows an already loaded address and checks if it belongs to the wallet.
-        addr_type: 0 receive, 1 change, None both"""
+    def scan_address(self):
+        """Handler for the 'Scan Address' menu item, shown when no key is loaded"""
+        from krux.pages.qr_capture import QRCodeCapture
+        from krux.pages.encryption_ui import decrypt_kef
+        from krux.qr import FORMAT_NONE
+
+        data, qr_format = QRCodeCapture(self.ctx).qr_capture_loop()
+        if data is None:  # user left the QR scanner
+            return MENU_CONTINUE
+        if qr_format != FORMAT_NONE:
+            self.flash_error(t("Failed to load"))
+            return MENU_CONTINUE
+        try:
+            data = decrypt_kef(self.ctx, data)
+        except KeyError:
+            self.flash_error(t("Failed to decrypt"))
+            return MENU_CONTINUE
+        except ValueError:
+            pass  # not KEF, or declined to decrypt
+        return self.verify_address(data)
+
+    def verify_address(self, data):
+        """Shows an already loaded address and checks if it belongs to the
+        wallet, searching receive and change addresses"""
         addr = None
         try:
             from krux.wallet import parse_address
@@ -357,10 +350,7 @@ class Addresses(Page):
         ):
             return MENU_CONTINUE
 
-        if addr_type is None:
-            branches = (0, 1) if self.ctx.wallet.has_change_addr() else (0,)
-        else:
-            branches = (addr_type,)
+        branches = (0, 1) if self.ctx.wallet.has_change_addr() else (0,)
 
         checking_match_txt = t("Verifying…") + " " + t("%d to %d")
         checked_no_match_txt = t("Checked %d addresses with no matches.")
@@ -394,9 +384,9 @@ class Addresses(Page):
             )
         else:
             branch, index = found
-            index_txt = str(index) + "."
-            if addr_type is None:  # searched both, say which one matched
-                index_txt = (t("Change") if branch else t("Receive")) + " " + index_txt
+            index_txt = (
+                (t("Change") if branch else t("Receive")) + " " + str(index) + "."
+            )
             result_message = is_valid_txt % (index_txt + "\n\n" + format_address(addr))
         self.ctx.display.draw_centered_text(result_message)
         self._scan_highlight_addr(result_message, 0 if found is None else 1)

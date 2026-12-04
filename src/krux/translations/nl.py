@@ -178,7 +178,6 @@ translation_array = [
     "Lengte:",
     "Lijn vertraging",
     "Lijn:",
-    "Adressenlijst",
     "Geheugensteun laden",
     "Portemonnee laden",
     "Een vertrouwde portemonnee descriptor laden om adressen te bekijken?",
