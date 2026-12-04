@@ -1,5 +1,6 @@
 from tests.pages import assert_not_flashed
 from tests.pages.home_pages.test_home import tdata, create_ctx
+from tests.pages import flashed
 
 # fortdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH
 DESCRIPTOR_SINGLESIG_ACTION_WITHOUT_CHANGE = b"wpkh([e0c595c5/84h/1h/0h]tpubDCberYHnzBMaKUa34hXGTNXECt9bKprGKtqYt2Bm4qGFK3bqMkMA6KxRR1kPPSh73QoX6LtmsArgNYXRw8HnkWwc8ywf7Ru6XcxRnJo9HfW/2/*)#33em82t2"
@@ -1216,3 +1217,92 @@ def test_scan_address_wrong_qr_format_still_fails(mocker, m5stickv, tdata):
     assert any(
         c.args[0] == "Failed to load" for c in ctx.display.flash_text.call_args_list
     )
+
+
+def test_verify_address_direct(mocker, m5stickv, tdata):
+    """verify_address works on already loaded address text"""
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.home_pages.addresses import Addresses
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER
+
+    addr = "bc1qrhjqrz2d9tdym3p2r9m2vwzn2sn2yl6k5m357y"
+    btn_seq = [BUTTON_ENTER, BUTTON_ENTER, BUTTON_ENTER]
+    ctx = create_ctx(mocker, btn_seq, Wallet(tdata.SINGLESIG_12_WORD_KEY))
+    addresses_ui = Addresses(ctx)
+
+    assert addresses_ui.verify_address(addr) == MENU_CONTINUE
+    assert any(
+        "is a valid address!" in str(call)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+
+    ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_12_WORD_KEY))
+    assert Addresses(ctx).verify_address("bc1 nonsense") == MENU_CONTINUE
+    assert flashed(ctx, "Invalid address")
+
+
+def test_verify_address_needs_descriptor(mocker, m5stickv, tdata):
+    """multisig and miniscript keys need a loaded descriptor to check an address"""
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.home_pages.addresses import Addresses
+    from krux.wallet import Wallet
+
+    addr = "bc1qrhjqrz2d9tdym3p2r9m2vwzn2sn2yl6k5m357y"
+    for key in (tdata.MULTISIG_12_WORD_KEY, tdata.MINISCRIPT_NATIVESW1_KEY):
+        ctx = create_ctx(mocker, [], Wallet(key))
+        page = Addresses(ctx)
+        mocker.patch.object(page, "show_address")
+
+        assert page.verify_address(addr) == MENU_CONTINUE
+        assert flashed(ctx, "Please load a wallet output descriptor")
+
+
+def test_verify_address_searches_change(mocker, m5stickv, tdata):
+    """with no addr_type both receive and change addresses are searched"""
+    from krux.pages.home_pages.addresses import Addresses
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER
+
+    wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
+    change_addr = list(wallet.obtain_addresses(3, limit=1, branch_index=1))[0]
+
+    ctx = create_ctx(mocker, [BUTTON_ENTER] * 3, wallet)
+    Addresses(ctx).verify_address(change_addr)
+    assert any(
+        "Change 3." in str(call) and "is a valid address!" in str(call)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+
+
+def test_verify_address_both_branches_count_and_highlight(mocker, m5stickv, tdata):
+    """searching receive and change reports both in the checked count, and
+    a wrapped "Change" label is never highlighted as the address"""
+    from krux.pages.home_pages.addresses import Addresses, SCAN_ADDRESS_LIMIT
+    from krux.format import format_address
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+
+    wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
+    unowned = "bc1q6y95p2qkcmsr7kp5zpnt04qx5l2slq73d9um62ka3s5nr83mlcfsywsn65"
+    ctx = create_ctx(
+        mocker, [BUTTON_ENTER, BUTTON_ENTER, BUTTON_PAGE, BUTTON_ENTER], wallet
+    )
+    Addresses(ctx).verify_address(unowned)
+    assert any(
+        call.args[0]
+        == "Checked %d addresses with no matches." % (2 * SCAN_ADDRESS_LIMIT)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+
+    change_addr = list(wallet.obtain_addresses(3, limit=1, branch_index=1))[0]
+    ctx = create_ctx(mocker, [BUTTON_ENTER] * 3, wallet)
+    ctx.display.to_lines = (
+        lambda text: ["Change", "Adresse 3.", ""] + text.split("\n")[2:]
+    )
+    addresses = Addresses(ctx)
+    mocker.patch.object(addresses, "show_address")
+    highlight = mocker.patch("krux.pages.utils.Utils.display_addr_highlighted")
+    addresses.verify_address(change_addr)
+    highlighted = [call.args[2] for call in highlight.call_args_list]
+    assert highlighted == [format_address(change_addr)]
