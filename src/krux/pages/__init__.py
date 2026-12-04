@@ -72,6 +72,7 @@ DIGITS = "1234567890"
 
 BATTERY_WIDTH = 22
 BATTERY_HEIGHT = 7
+BATTERY_CHECK_PERIOD = 5000  # milliseconds
 
 LOAD_FROM_CAMERA = 0
 LOAD_FROM_SD = 1
@@ -715,6 +716,8 @@ class Menu:
             self.ctx.display.max_menu_lines(self.menu_offset, self.menu), len(self.menu)
         )
         self.menu_view = ListView(self.menu, max_viewable)
+        self._battery_icon = None
+        self._next_battery_check = 0
 
     @property
     def back_index(self):
@@ -799,10 +802,15 @@ class Menu:
                 start_from_submenu = False
             else:
                 screensaver_time = Settings().appearance.screensaver_time
+                idle_fnc = None
+                if kboard.has_battery and not self.disable_statusbar:
+                    self._next_battery_check = time.ticks_ms() + BATTERY_CHECK_PERIOD
+                    idle_fnc = self._refresh_battery_indicator
                 btn = self.ctx.input.wait_for_fastnav_button(
                     # Block if screen saver not active
                     screensaver_time == 0,
                     screensaver_time * ONE_MINUTE,
+                    idle_fnc,
                 )
                 if kboard.has_touchscreen:
                     if btn == BUTTON_TOUCH:
@@ -899,13 +907,43 @@ class Menu:
     #     )
     #     self.ctx.display.draw_string(12, 0, ram_text, GREEN)
 
-    def draw_battery_indicator(self):
-        """Draws a battery icon with depletion proportional to battery voltage"""
+    def _battery_icon_state(self):
+        """Returns the (charge_length, color) the battery icon should show"""
         charge = self.ctx.power_manager.battery_charge_remaining()
         if self.ctx.power_manager.usb_connected():
             battery_color = theme.go_color
         else:
             battery_color = theme.error_color if charge < 0.3 else theme.fg_color
+        return (int((BATTERY_WIDTH - 3) * charge), battery_color)
+
+    def _refresh_battery_indicator(self):
+        """Called while the menu is idle: every BATTERY_CHECK_PERIOD, redraws
+        only the battery icon, and only if what it shows has changed"""
+        now = time.ticks_ms()
+        if now < self._next_battery_check:
+            return
+        self._next_battery_check = now + BATTERY_CHECK_PERIOD
+        state = self._battery_icon_state()
+        if state == self._battery_icon:
+            return
+        # Clear the old icon (body + tip) before drawing the new one
+        x_padding = FONT_HEIGHT // 3
+        y_padding = (STATUS_BAR_HEIGHT // 2) - (BATTERY_HEIGHT // 2)
+        self.ctx.display.fill_rectangle(
+            self.ctx.display.width() - x_padding - BATTERY_WIDTH,
+            y_padding,
+            BATTERY_WIDTH + 3,
+            BATTERY_HEIGHT,
+            theme.info_bg_color,
+        )
+        self.draw_battery_indicator(state)
+
+    def draw_battery_indicator(self, state=None):
+        """Draws a battery icon with depletion proportional to battery voltage"""
+        if state is None:
+            state = self._battery_icon_state()
+        self._battery_icon = state
+        charge_length, battery_color = state
         width = self.ctx.display.width()
         x_padding = FONT_HEIGHT // 3
         y_padding = (STATUS_BAR_HEIGHT // 2) - (BATTERY_HEIGHT // 2)
@@ -919,7 +957,6 @@ class Menu:
         self.ctx.display.fill_rectangle(
             width - x_padding + 1, y_padding + 2, 2, BATTERY_HEIGHT - 3, battery_color
         )
-        charge_length = int((BATTERY_WIDTH - 3) * charge)
         self.ctx.display.fill_rectangle(
             width - x_padding - BATTERY_WIDTH + 2,
             y_padding + 2,

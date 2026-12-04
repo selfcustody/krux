@@ -204,10 +204,11 @@ class Input:
         self.entropy += 1
         wdt.feed()
 
-    def _wait_for_press(self, block=True, wait_duration=QR_ANIM_PERIOD):
+    def _wait_for_press(self, block=True, wait_duration=QR_ANIM_PERIOD, idle_fnc=None):
         """
         Wait for first button press or for wait_duration ms.
         Use block to wait indefinitely
+        If given, idle_fnc is called on every polling cycle while no button is pressed
         Do not use this method outside of input module, use wait_for_button instead
         """
         start_time = time.ticks_ms()
@@ -239,6 +240,9 @@ class Input:
                 return BUTTON_TOUCH
 
             self.wdt_feed_inc_entropy()
+
+            if idle_fnc is not None:
+                idle_fnc()
 
             if not block and time.ticks_ms() > start_time + wait_duration:
                 return None
@@ -327,19 +331,22 @@ class Input:
 
         return btn
 
-    def wait_for_button(self, block=True, wait_duration=QR_ANIM_PERIOD):
+    def wait_for_button(self, block=True, wait_duration=QR_ANIM_PERIOD, idle_fnc=None):
         """Waits for any button to release, optionally blocking if block=True.
         Returns the button that was released, or None if non blocking.
+        idle_fnc, if given, is called repeatedly while waiting for a press.
         """
         self.wait_for_release()
-        btn = self._wait_for_press(block, wait_duration)
+        btn = self._wait_for_press(block, wait_duration, idle_fnc)
         if btn is not None:
             auto_shutdown.feed()
         btn = self._detect_press_type(btn)
         self.debounce_time = time.ticks_ms()
         return btn
 
-    def wait_for_fastnav_button(self, block=True, wait_duration=QR_ANIM_PERIOD):
+    def wait_for_fastnav_button(
+        self, block=True, wait_duration=QR_ANIM_PERIOD, idle_fnc=None
+    ):
         """Wait for a button press, with support for fast navigation."""
         if self.page_value() == PRESSED:
             time.sleep_ms(KEY_REPEAT_DELAY_MS)
@@ -349,7 +356,7 @@ class Input:
             if kboard.is_yahboom:
                 return FAST_FORWARD
             return FAST_BACKWARD
-        return self.wait_for_button(block, wait_duration)
+        return self.wait_for_button(block, wait_duration, idle_fnc)
 
     def flush_events(self):
         """Clean eventual event flags unintentionally collected"""

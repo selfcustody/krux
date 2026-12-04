@@ -295,3 +295,84 @@ def test_disabled_entry(mocker, m5stickv):
     assert index == menu.back_index
     assert status == MENU_EXIT
     assert ctx.input.wait_for_fastnav_button.call_count == len(BTN_SEQUENCE)
+
+
+def test_run_loop_passes_battery_refresh_when_idle(mocker, m5stickv):
+    from krux.pages import Menu, MENU_EXIT
+    from krux.input import BUTTON_ENTER
+    from krux.kboard import kboard
+
+    mocker.patch.object(kboard, "has_battery", True)  # normally set by Login
+    ctx = mock_context(mocker)
+    ctx.power_manager.battery_charge_remaining.return_value = 1
+    ctx.input.wait_for_fastnav_button.side_effect = [BUTTON_ENTER]
+    menu = Menu(ctx, [("Exit", lambda: MENU_EXIT)], back_label=None)
+    menu.run_loop()
+
+    # Device has a battery, so the menu asks input to refresh it while idle
+    idle_fnc = ctx.input.wait_for_fastnav_button.call_args.args[2]
+    assert idle_fnc == menu._refresh_battery_indicator
+
+
+def test_run_loop_no_battery_refresh_without_battery(mocker, dock):
+    from krux.pages import Menu, MENU_EXIT
+    from krux.input import BUTTON_ENTER
+
+    ctx = mock_context(mocker)
+    ctx.input.wait_for_fastnav_button.side_effect = [BUTTON_ENTER]
+    menu = Menu(ctx, [("Exit", lambda: MENU_EXIT)], back_label=None)
+    menu.run_loop()
+
+    assert ctx.input.wait_for_fastnav_button.call_args.args[2] is None
+
+
+def test_refresh_battery_indicator_only_when_changed(mocker, m5stickv):
+    import time
+    from krux.pages import Menu, MENU_EXIT, BATTERY_CHECK_PERIOD
+    from krux.themes import theme
+
+    ctx = mock_context(mocker)
+    ctx.power_manager.battery_charge_remaining.return_value = 1
+    ctx.power_manager.usb_connected.return_value = False
+    menu = Menu(ctx, [("Exit", lambda: MENU_EXIT)], back_label=None)
+    menu.draw_battery_indicator()
+    menu._next_battery_check = 1000
+    ticks = mocker.patch.object(time, "ticks_ms")
+
+    # Before the check period: battery is not even read
+    ctx.power_manager.reset_mock()
+    ctx.display.reset_mock()
+    ticks.return_value = 999
+    menu._refresh_battery_indicator()
+    ctx.power_manager.battery_charge_remaining.assert_not_called()
+    ctx.display.fill_rectangle.assert_not_called()
+
+    # Period elapsed but level unchanged: battery read, nothing drawn
+    ticks.return_value = 1000
+    menu._refresh_battery_indicator()
+    ctx.power_manager.battery_charge_remaining.assert_called_once()
+    ctx.display.fill_rectangle.assert_not_called()
+    ctx.display.outline.assert_not_called()
+    assert menu._next_battery_check == 1000 + BATTERY_CHECK_PERIOD
+
+    # Level changed: only the icon area is cleared and redrawn
+    ctx.power_manager.battery_charge_remaining.return_value = 0.5
+    ticks.return_value = 1000 + BATTERY_CHECK_PERIOD
+    menu._refresh_battery_indicator()
+    first_fill = ctx.display.fill_rectangle.call_args_list[0]
+    assert first_fill.args[-1] == theme.info_bg_color
+    assert first_fill.args[1] < 20  # stays inside the status bar
+    ctx.display.outline.assert_called_once()
+    ctx.display.clear.assert_not_called()
+
+    # Same level again on the next check: no redraw
+    ctx.display.reset_mock()
+    ticks.return_value = 1000 + 2 * BATTERY_CHECK_PERIOD
+    menu._refresh_battery_indicator()
+    ctx.display.fill_rectangle.assert_not_called()
+
+    # USB plugged in changes the icon color: redraw
+    ctx.power_manager.usb_connected.return_value = True
+    ticks.return_value = 1000 + 3 * BATTERY_CHECK_PERIOD
+    menu._refresh_battery_indicator()
+    assert ctx.display.outline.call_args.args[-1] == theme.go_color
