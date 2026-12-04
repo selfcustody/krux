@@ -1203,6 +1203,8 @@ def test_datumtool_view_contents(m5stickv, mocker, mock_file_operations):
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
     # Export to SD, then escape to Back
+    # The file saved below, "titlea", exists, so the card also lists it
+    mocker.patch("os.listdir", mocker.MagicMock(return_value=["titlea"]))
     BTN_SEQUENCE = (
         BUTTON_PAGE_PREV,  # to Done
         BUTTON_PAGE_PREV,  # to Export-SD
