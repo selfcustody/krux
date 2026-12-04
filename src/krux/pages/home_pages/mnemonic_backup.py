@@ -74,6 +74,7 @@ class MnemonicsView(Page):
                 (t("Numbers"), self.display_mnemonic_numbers),
                 ("Stackbit 1248", self.stackbit),
                 ("Tinyseed", self.tiny_seed),
+                (t("Binary Grid"), lambda: self.tiny_seed(t("Binary Grid"))),
             ],
         )
         submenu.run_loop()
@@ -271,11 +272,12 @@ class MnemonicsView(Page):
             self.ctx.display.clear()
         return MENU_CONTINUE
 
-    def tiny_seed(self):
-        """Displays the seed in Tinyseed format"""
+    def tiny_seed(self, label="Tinyseed"):
+        """Displays the seed in Tinyseed format, titled with label
+        (e.g. Binary Grid, which uses the same layout)"""
         from krux.pages.tiny_seed import TinySeed
 
-        tiny_seed = TinySeed(self.ctx)
+        tiny_seed = TinySeed(self.ctx, label=label)
         tiny_seed.export()
 
         # Allow to print on thermal printer only

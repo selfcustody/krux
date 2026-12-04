@@ -19,7 +19,7 @@ def test_export_mnemonic_stackbit_standard(mocker, m5stickv, tdata):
             ),  # Select "Open Stackbit", "Standard", PG2, PG3, PG4, leave
             *([BUTTON_PAGE] * 2),  # Go to "Back" in Stackbit submenu
             BUTTON_ENTER,  # Select "Back" from Stackbit submenu
-            *([BUTTON_PAGE] * 2),  # Go to "Back" in Other Formats
+            *([BUTTON_PAGE] * 3),  # Go to "Back" in Other Formats
             BUTTON_ENTER,  # Select "Back" from Other Formats
             BUTTON_PAGE,  # Go to "Back" in mnemonic menu
             BUTTON_ENTER,  # Select "Back"
@@ -55,7 +55,7 @@ def test_export_mnemonic_stackbit_standard_amigo(mocker, amigo, tdata):
             ),  # Select "Open Stackbit", "Standard", PG2, PG3, PG4, leave
             *([BUTTON_PAGE] * 2),  # Go to "Back" in Stackbit submenu
             BUTTON_ENTER,  # Select "Back" from Stackbit submenu
-            *([BUTTON_PAGE] * 2),  # Go to "Back" in Other Formats
+            *([BUTTON_PAGE] * 3),  # Go to "Back" in Other Formats
             BUTTON_ENTER,  # Select "Back" from Other Formats
             BUTTON_PAGE,  # Go to "Back" in mnemonic menu
             BUTTON_ENTER,  # Select "Back"
@@ -90,7 +90,7 @@ def test_export_mnemonic_stackbit_vertical(mocker, amigo, tdata):
             *([BUTTON_ENTER] * 6),  # Advance 6 pages
             BUTTON_PAGE,  # Go to "Back" in Stackbit submenu
             BUTTON_ENTER,  # Select "Back" from Stackbit submenu
-            *([BUTTON_PAGE] * 2),  # Go to "Back" in Other Formats
+            *([BUTTON_PAGE] * 3),  # Go to "Back" in Other Formats
             BUTTON_ENTER,  # Select "Back" from Other Formats
             BUTTON_PAGE,  # Go to "Back" in mnemonic menu
             BUTTON_ENTER,  # Select "Back"
@@ -127,7 +127,7 @@ def test_export_mnemonic_stackbit_vertical_compact(mocker, m5stickv, tdata):
             *([BUTTON_ENTER] * 4),  # Advance 4 pages
             BUTTON_PAGE,  # Go to "Back" in Stackbit submenu
             BUTTON_ENTER,  # Select "Back" from Stackbit submenu
-            *([BUTTON_PAGE] * 2),  # Go to "Back" in Other Formats
+            *([BUTTON_PAGE] * 3),  # Go to "Back" in Other Formats
             BUTTON_ENTER,  # Select "Back" from Other Formats
             BUTTON_PAGE,  # Go to "Back" in mnemonic menu
             BUTTON_ENTER,  # Select "Back"

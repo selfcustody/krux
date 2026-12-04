@@ -21,6 +21,7 @@ def test_export_mnemonic_tiny_seed_menu(mocker, m5stickv, tdata):
             BUTTON_ENTER,  # PG2
             BUTTON_ENTER,  # Leave
             BUTTON_ENTER,  # Print
+            BUTTON_PAGE,  # Binary Grid
             BUTTON_PAGE,  # Go to "Back"
             BUTTON_ENTER,  # click on back to return Mnemonic Backup
             BUTTON_PAGE,
@@ -32,6 +33,46 @@ def test_export_mnemonic_tiny_seed_menu(mocker, m5stickv, tdata):
     mocker.spy(mnemonics, "tiny_seed")
     mnemonics.mnemonic()
     mnemonics.tiny_seed.assert_called_once()
+    ctx.display.draw_hcentered_text.assert_any_call("Tinyseed")
+    assert ctx.input.wait_for_button.call_count == len(case[2])
+
+
+def test_export_mnemonic_binary_grid_menu(mocker, m5stickv, tdata):
+    from krux.pages.home_pages.mnemonic_backup import MnemonicsView
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+
+    case = [
+        Wallet(tdata.SINGLESIG_24_WORD_KEY),
+        MockPrinter(),
+        [
+            BUTTON_PAGE,
+            BUTTON_PAGE,
+            BUTTON_ENTER,  # Other
+            BUTTON_PAGE,
+            BUTTON_PAGE,
+            BUTTON_PAGE,
+            BUTTON_PAGE,
+            BUTTON_ENTER,  # Open Binary Grid
+            BUTTON_ENTER,  # PG2
+            BUTTON_ENTER,  # Leave
+            BUTTON_ENTER,  # Print
+            BUTTON_PAGE,  # Go to "Back"
+            BUTTON_ENTER,  # click on back to return Mnemonic Backup
+            BUTTON_PAGE,
+            BUTTON_ENTER,  # click on back to return to home init screen
+        ],
+    ]
+    ctx = create_ctx(mocker, case[2], case[0], case[1])
+    mnemonics = MnemonicsView(ctx)
+    mocker.spy(mnemonics, "tiny_seed")
+    mnemonics.mnemonic()
+    # Binary Grid reuses the Tinyseed layout, titled "Binary Grid"
+    mnemonics.tiny_seed.assert_called_once_with("Binary Grid")
+    ctx.display.draw_hcentered_text.assert_any_call("Binary Grid")
+    assert "Tinyseed" not in [
+        call.args[0] for call in ctx.display.draw_hcentered_text.call_args_list
+    ]
     assert ctx.input.wait_for_button.call_count == len(case[2])
 
 
