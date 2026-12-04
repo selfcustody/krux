@@ -536,3 +536,22 @@ def test_load_from_sd_card(mocker, m5stickv, tdata):
     sign_msg._export_to_qr.assert_called()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
+
+
+def test_sign_at_address_short_input_falls_back(mocker, m5stickv, tdata):
+    """bare "signmessage" and paths without an address index are signed
+    as a standard message"""
+    from krux.pages.home_pages.sign_message_ui import SignMessage
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    for data, filename in [
+        (b"signmessage", ""),
+        (b"signmessage m/84h/0h/0h ascii:hi", ""),
+        (b"hi\nm/84h\np2wpkh", "msg.txt"),
+    ]:
+        ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_SIGNING_KEY))
+        signer = SignMessage(ctx)
+        standard = mocker.patch.object(signer, "sign_standard_message", return_value="")
+        signer.sign_message(data, FORMAT_NONE, filename)
+        standard.assert_called_once_with(data)
