@@ -178,7 +178,6 @@ translation_array = [
     "Comprimento:",
     "Atraso de Linha",
     "Linha:",
-    "Listar Endereços",
     "Carregar Mnemônico",
     "Carregar Carteira",
     "Carregar um descritor de carteira para visualizar endereços?",

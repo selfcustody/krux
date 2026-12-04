@@ -75,7 +75,6 @@ uv run poe simulator --sequence sequences/wallet-descriptor-wsh.txt --sd --devic
 uv run poe simulator --sequence sequences/wallet-descriptor-exp-tr-minis.txt  --sd --device $device
 uv run poe simulator --sequence sequences/bip85.txt --sd --device $device
 uv run poe simulator --sequence sequences/mnemonic-xor.txt --sd --device $device
-uv run poe simulator --sequence sequences/scan-address.txt --sd --device $device
 uv run poe simulator --sequence sequences/list-address.txt --sd --device $device
 uv run poe simulator --sequence sequences/export-address.txt --sd --device $device
 uv run poe simulator --sequence sequences/sign-psbt.txt  --sd --device $device

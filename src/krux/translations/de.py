@@ -178,7 +178,6 @@ translation_array = [
     "Länge:",
     "Leitungsverzögerung",
     "Linie:",
-    "Adressen auflisten",
     "Mnemonic laden",
     "Wallet laden",
     "Einen vertrauenswürdigen Wallet-Deskriptor laden, um Adressen anzuzeigen?",

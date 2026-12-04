@@ -178,7 +178,6 @@ translation_array = [
     "Uzunluk:",
     "Satır Gecikmesi",
     "Satır:",
-    "Adresleri Listele",
     "Mnemonic Yükle",
     "Cüzdan Yükle",
     "Adresleri görüntülemek için güvenilir bir cüzdan tanımlayıcısı yüklensin mi?",

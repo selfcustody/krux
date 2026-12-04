@@ -178,7 +178,6 @@ translation_array = [
     "Longueur\u2009:",
     "Délai de Ligne",
     "Ligne\u2009:",
-    "Listage d'Addresses",
     "Charger Mnémonique",
     "Charger le portefeuille",
     "Charger un descripteur de portefeuille de confiance pour afficher les adresses\u2009?",

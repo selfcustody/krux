@@ -178,7 +178,6 @@ translation_array = [
     "Độ dài:",
     "Độ trễ Dòng",
     "Đường kẻ:",
-    "danh sách địa chỉ",
     "Tải mã mnemonic",
     "Nạp Ví",
     "Tải mô tả ví đáng tin cậy để xem địa chỉ?",
