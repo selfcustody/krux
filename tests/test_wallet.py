@@ -2175,3 +2175,31 @@ def test_wallet_load_rejects_descriptor_m_greater_than_n(mocker, m5stickv):
     wallet = Wallet(None)
     with pytest.raises(ValueError, match="m .* exceeds n"):
         wallet.load("fake_data", 0)
+
+
+def test_parse_key_value_file_per_key_derivation(m5stickv):
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = """
+    Name: Mixed Paths
+    Policy: 2 of 3
+    Format: P2WSH
+
+    Derivation: m/48'/0'/0'/2'
+    55F8FC5D: xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+    Derivation: m/48'/0'/1'/2'
+    3E15470D: xpub6FMHmuBSAkS8HJCksXVs55u9fpfzT9UMVHVhaWLLTT2s6pjsYPKDMhA7fQJTRWWdsHmMzDH7PJy277garrk4mWnvJu6xARhgaV69xNeBKr3
+
+    Derivation: m/48'/0'/2'/2'
+    D3A80C8B: xpub6DwGn5EP5eKg4SF8oxqfghcgiHaNz5n4rPFPrKwsWuuJykbrTbPSJ92jC6GuGLd2Vqeg6fGZyTwr51oCD7qGEu7CG5ZU7qeUQabNh4WuznF
+    """
+
+    descriptor, label = parse_key_value_file(wallet_data)
+
+    assert label == "Mixed Paths"
+    assert [str(key.origin) for key in descriptor.keys] == [
+        "d3a80c8b/48h/0h/2h/2h",
+        "55f8fc5d/48h/0h/0h/2h",
+        "3e15470d/48h/0h/1h/2h",
+    ]

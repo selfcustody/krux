@@ -379,22 +379,24 @@ def parse_key_value_file(wallet_data):
         if m > n:
             raise ValueError("multisig quorum m (%d) exceeds n (%d)" % (m, n))
 
+        derivation = key_vals[key_vals.index("Derivation") + 1]
         keys = []
         for i in range(len(key_vals)):
             kv = key_vals[i]
+            if kv == "Derivation":
+                derivation = key_vals[i + 1]
+                continue
             kv_prefix = kv[:4].lower()
             if kv_prefix[1:] == "pub" and kv_prefix[0] in ["x", "z", "t", "v"]:
                 xpub = Key.from_string(kv).key.to_base58()
                 fingerprint = key_vals[i - 1]
-                keys.append((xpub, fingerprint))
+                keys.append((xpub, fingerprint, derivation))
 
         if len(keys) != n:
             raise ValueError("expected %d keys, found %d" % (n, len(keys)))
 
-        derivation = key_vals[key_vals.index("Derivation") + 1]
-
         keys.sort()
-        keys = ["[%s/%s]%s" % (key[1], derivation[2:], key[0]) for key in keys]
+        keys = ["[%s/%s]%s" % (key[1], key[2][2:], key[0]) for key in keys]
         descriptor = None
         if script == P2SH:
             descriptor = Descriptor.from_string(
