@@ -56,7 +56,8 @@ class SignMessage(Utils):
     def _is_valid_derivation_path(self, derivation_path):
         """Strictly checks if the derivation path is valid according to BIP32"""
         parts = derivation_path.split("/")
-        if parts[0] != "m":
+        # signing at an address reads purpose, coin and address index
+        if parts[0] != "m" or len(parts) < 6:
             return False
 
         return all(
@@ -178,8 +179,10 @@ class SignMessage(Utils):
             return None
 
         data_blocks = data.split(b" ")
+        if len(data_blocks) < 3:
+            return None
         derivation = data_blocks[1].decode()
-        if len(data_blocks) < 3 or not self._is_valid_derivation_path(derivation):
+        if not self._is_valid_derivation_path(derivation):
             return None
 
         message = b" ".join(data_blocks[2:]).split(b":", 1)
