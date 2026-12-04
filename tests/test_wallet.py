@@ -2216,3 +2216,49 @@ def test_parse_key_value_file_p2wsh_p2sh_format(m5stickv, tdata):
     descriptor, _ = parse_key_value_file(wallet_data)
     expected, _ = parse_key_value_file(tdata.BLUEWALLET_MULTISIG_NESTED_WALLET_DATA)
     assert descriptor.to_string() == expected.to_string()
+
+
+@pytest.mark.parametrize(
+    "network, derivation, keys",
+    [
+        (
+            "main",
+            "m/48'/0'/0'/1'",
+            [
+                "Ypub6k47kSfuKecPKPp1b6QUfjHUB33pv9pj7NzqayM3BnvtswtrZuS7PxCUbg1iL6HT5MPW5q7kwh9mN47TsKSZ3vtiTegfzkvnn81GCrgJMiA",
+                "Ypub6kkjXJPS2yVXTmSEsmijKJkanJdYmgsiNfa11FGo8iat8ya54STWddKZ8YGhrbHtoHbkdHtZn83vE49GTocFUVGZ8KeN39tcu68rXRpEN54",
+                "Ypub6m3ty1NQX8oxy4gBj6xfK5WCwCYWeqAFmgBC6YBp3nkhLFvPxSYRZDEhjzPVSyE2joMcTTsfFZptzTzYoVrbaDY9X4yRdHTvoiWVoZnzPgf",
+            ],
+        ),
+        (
+            "test",
+            "m/48'/1'/0'/1'",
+            [
+                "Upub5S1XeY8eWEh9EbBehzRxbBS6m13QHsxhdDi6dXaWQq66VTbJkrS6LZvDSkrC8ATLBd7dSJDWmP1EaYMFoT2PuCSghwLvBRC3kqzEKXfWFFK",
+                "Upub5SQVsFnjhSMV22Cu9HtzExzqr4ViHCuJyVM4uyrfQn3iXmTt7ySS2HVxaWFqjwgK7M6Q7qFoFZe8pB9LQx51B7XhKEB57wHB1LxACPbkdxC",
+                "Upub5TduW179P3rcW2BriYLVHekGnpBwAfiL41NvZrBLdJxXn14osP8dVRej2CTz1esEF6G2zzyKJkiRLgVd7NvnRuh1PfasULe7Rs1DkqQ5TdQ",
+            ],
+        ),
+    ],
+    ids=["Ypub", "Upub"],
+)
+def test_load_nested_multisig_file_with_slip132_keys(
+    m5stickv, network, derivation, keys
+):
+    from embit.networks import NETWORKS
+    from krux.key import P2SH_P2WSH
+    from krux.qr import FORMAT_NONE
+    from krux.wallet import Wallet
+
+    wallet_data = "Name: Nested\nPolicy: 2 of 3\nFormat: P2SH-P2WSH\n"
+    wallet_data += "Derivation: %s\n" % derivation
+    for fingerprint, key in zip(["55F8FC5D", "3E15470D", "D3A80C8B"], keys):
+        wallet_data += "%s: %s\n" % (fingerprint, key)
+
+    wallet = Wallet(None)
+    wallet.load(wallet_data, FORMAT_NONE)
+
+    assert wallet.is_multisig()
+    assert wallet.policy["type"] == P2SH_P2WSH
+    assert wallet.policy["m"] == 2 and wallet.policy["n"] == 3
+    assert wallet.descriptor.keys[0].key.version == NETWORKS[network]["Ypub"]
