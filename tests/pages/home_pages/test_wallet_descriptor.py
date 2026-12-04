@@ -1009,3 +1009,26 @@ def test_load_key_value_file_without_name(
     assert ctx.wallet.label == "2 of 3 multisig"
     ctx.display.draw_hcentered_text.assert_any_call("2 of 3 multisig", mocker.ANY)
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
+
+
+def test_load_wallet_direct(mocker, m5stickv, tdata):
+    """load_wallet works on already loaded data, without any loading step"""
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.home_pages.wallet_descriptor import WalletDescriptor
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+
+    btn_seq = [
+        BUTTON_ENTER,  # Could not determine change Proceed anyway?
+        BUTTON_ENTER,  # Load?
+    ]
+    ctx = create_ctx(mocker, btn_seq, Wallet(tdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH))
+    descriptor = "wpkh([e0c595c5/84h/1h/0h]tpubDCberYHnzBMaKUa34hXGTNXECt9bKprGKtqYt2Bm4qGFK3bqMkMA6KxRR1kPPSh73QoX6LtmsArgNYXRw8HnkWwc8ywf7Ru6XcxRnJo9HfW/2/*)#33em82t2"
+    assert not ctx.wallet.is_loaded()
+
+    result = WalletDescriptor(ctx).load_wallet(descriptor, FORMAT_NONE, True)
+
+    assert result == MENU_CONTINUE
+    assert ctx.wallet.is_loaded()
+    assert ctx.wallet.persisted
