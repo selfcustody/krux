@@ -2203,3 +2203,16 @@ def test_parse_key_value_file_per_key_derivation(m5stickv):
         "55f8fc5d/48h/0h/0h/2h",
         "3e15470d/48h/0h/1h/2h",
     ]
+
+
+def test_parse_key_value_file_p2wsh_p2sh_format(m5stickv, tdata):
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = tdata.BLUEWALLET_MULTISIG_NESTED_WALLET_DATA.replace(
+        "Format: P2SH-P2WSH", "Format: P2WSH-P2SH"
+    )
+    assert "P2WSH-P2SH" in wallet_data
+
+    descriptor, _ = parse_key_value_file(wallet_data)
+    expected, _ = parse_key_value_file(tdata.BLUEWALLET_MULTISIG_NESTED_WALLET_DATA)
+    assert descriptor.to_string() == expected.to_string()

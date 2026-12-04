@@ -367,6 +367,8 @@ def parse_key_value_file(wallet_data):
             )
 
         script = key_vals[key_vals.index("Format") + 1].lower()
+        if script == "p2wsh-p2sh":
+            script = P2SH_P2WSH
         if script not in (P2SH, P2SH_P2WSH, P2WSH):
             raise ValueError("invalid script type: %s" % script)
 
