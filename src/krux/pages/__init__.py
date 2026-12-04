@@ -908,9 +908,16 @@ class Menu:
     #     self.ctx.display.draw_string(12, 0, ram_text, GREEN)
 
     def _battery_icon_state(self):
-        """Returns the (charge_length, color) the battery icon should show"""
-        charge = self.ctx.power_manager.battery_charge_remaining()
-        if self.ctx.power_manager.usb_connected():
+        """Returns the (charge_length, color) the battery icon should show,
+        or None if either power reading failed"""
+        # Do both reads before using either, so a failed read never leads
+        # to drawing a mix of new and stale values
+        try:
+            charge = self.ctx.power_manager.battery_charge_remaining()
+            usb_connected = self.ctx.power_manager.usb_connected()
+        except Exception:
+            return None
+        if usb_connected:
             battery_color = theme.go_color
         else:
             battery_color = theme.error_color if charge < 0.3 else theme.fg_color
@@ -924,7 +931,8 @@ class Menu:
             return
         self._next_battery_check = now + BATTERY_CHECK_PERIOD
         state = self._battery_icon_state()
-        if state == self._battery_icon:
+        if state is None or state == self._battery_icon:
+            # Failed read: keep the icon already on screen and retry later
             return
         # Clear the old icon (body + tip) before drawing the new one
         x_padding = FONT_HEIGHT // 3
@@ -942,6 +950,11 @@ class Menu:
         """Draws a battery icon with depletion proportional to battery voltage"""
         if state is None:
             state = self._battery_icon_state()
+            if state is None:
+                # The status bar was just cleared, so no icon is on screen:
+                # forget the cached one so the next idle check redraws it
+                self._battery_icon = None
+                return
         self._battery_icon = state
         charge_length, battery_color = state
         width = self.ctx.display.width()

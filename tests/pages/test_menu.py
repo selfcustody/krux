@@ -1,3 +1,4 @@
+import pytest
 from tests.shared_mocks import mock_context
 
 
@@ -376,3 +377,70 @@ def test_refresh_battery_indicator_only_when_changed(mocker, m5stickv):
     ticks.return_value = 1000 + 3 * BATTERY_CHECK_PERIOD
     menu._refresh_battery_indicator()
     assert ctx.display.outline.call_args.args[-1] == theme.go_color
+
+
+@pytest.mark.parametrize("failing_read", ["battery_charge_remaining", "usb_connected"])
+def test_refresh_battery_indicator_failed_read(mocker, m5stickv, failing_read):
+    import time
+    from krux.pages import Menu, MENU_EXIT, BATTERY_CHECK_PERIOD
+
+    ctx = mock_context(mocker)
+    ctx.power_manager.battery_charge_remaining.return_value = 1
+    ctx.power_manager.usb_connected.return_value = False
+    menu = Menu(ctx, [("Exit", lambda: MENU_EXIT)], back_label=None)
+    menu.draw_battery_indicator()
+    drawn_icon = menu._battery_icon
+    menu._next_battery_check = 1000
+    ticks = mocker.patch.object(time, "ticks_ms", return_value=1000)
+
+    # Level changed, but one of the two reads fails: nothing is drawn,
+    # the icon on screen is kept and the next check is still scheduled
+    ctx.display.reset_mock()
+    ctx.power_manager.battery_charge_remaining.return_value = 0.5
+    getattr(ctx.power_manager, failing_read).side_effect = OSError("I2C error")
+    menu._refresh_battery_indicator()
+    ctx.display.fill_rectangle.assert_not_called()
+    ctx.display.outline.assert_not_called()
+    assert menu._battery_icon == drawn_icon
+    assert menu._next_battery_check == 1000 + BATTERY_CHECK_PERIOD
+
+    # A full status bar draw with a failing read draws no icon either
+    menu.draw_battery_indicator()
+    ctx.display.fill_rectangle.assert_not_called()
+    ctx.display.outline.assert_not_called()
+
+    # Once both reads work again, the new level is drawn
+    getattr(ctx.power_manager, failing_read).side_effect = None
+    ticks.return_value = 1000 + BATTERY_CHECK_PERIOD
+    menu._refresh_battery_indicator()
+    ctx.display.outline.assert_called_once()
+    assert menu._battery_icon != drawn_icon
+
+
+@pytest.mark.parametrize("failing_read", ["battery_charge_remaining", "usb_connected"])
+def test_battery_icon_redrawn_after_failed_full_draw(mocker, m5stickv, failing_read):
+    import time
+    from krux.pages import Menu, MENU_EXIT, BATTERY_CHECK_PERIOD
+
+    ctx = mock_context(mocker)
+    ctx.power_manager.battery_charge_remaining.return_value = 1
+    ctx.power_manager.usb_connected.return_value = False
+    menu = Menu(ctx, [("Exit", lambda: MENU_EXIT)], back_label=None)
+    menu.draw_battery_indicator()
+    assert menu._battery_icon is not None
+    mocker.patch.object(time, "ticks_ms", return_value=1000)
+
+    # Full status bar draw (bar cleared) where a read fails: no icon is drawn
+    # and the cached icon is forgotten, since the screen no longer shows it
+    getattr(ctx.power_manager, failing_read).side_effect = OSError("I2C error")
+    menu.draw_battery_indicator()
+    assert menu._battery_icon is None
+
+    # The reads come back with the same level as before: the icon is drawn again
+    getattr(ctx.power_manager, failing_read).side_effect = None
+    ctx.display.reset_mock()
+    menu._next_battery_check = 1000
+    menu._refresh_battery_indicator()
+    ctx.display.outline.assert_called_once()
+    assert menu._battery_icon is not None
+    assert menu._next_battery_check == 1000 + BATTERY_CHECK_PERIOD
