@@ -24,7 +24,7 @@ from embit import bip32, compact, script
 from embit.networks import NETWORKS
 import binascii
 from krux.hashes import sha256, sha256d
-from krux.pages import MENU_CONTINUE, LOAD_FROM_CAMERA, LOAD_FROM_SD, Menu
+from krux.pages import MENU_CONTINUE, Menu
 from krux.pages.utils import Utils
 from krux.key import SINGLESIG_SCRIPT_PURPOSE, P2PKH, P2WPKH, P2TR, P2SH_P2WPKH
 from krux.themes import theme
@@ -53,29 +53,11 @@ SD_SIGNATURE_FOOTER = "-----END BITCOIN SIGNATURE-----"
 class SignMessage(Utils):
     """Message Signing user interface"""
 
-    def _load_message(self):
-        """Loads a message from camera or SD card"""
-        load_method = self.load_method()
-
-        if load_method == LOAD_FROM_CAMERA:
-            from krux.pages.qr_capture import QRCodeCapture
-
-            qr_capture = QRCodeCapture(self.ctx)
-            data, qr_format = qr_capture.qr_capture_loop()
-            if data is None:
-                return None  # user left the QR scanner
-            return (data, qr_format, "")
-        if load_method == LOAD_FROM_SD:
-            message_filename, data = self.load_file(prompt=False)
-            if not message_filename:
-                return None  # user backed out of the SD file browser
-            return (data, FORMAT_NONE, message_filename)
-        return None  # user chose Back
-
     def _is_valid_derivation_path(self, derivation_path):
         """Strictly checks if the derivation path is valid according to BIP32"""
         parts = derivation_path.split("/")
-        if parts[0] != "m":
+        # signing at an address reads purpose, coin and address index
+        if parts[0] != "m" or len(parts) < 6:
             return False
 
         return all(
@@ -197,8 +179,10 @@ class SignMessage(Utils):
             return None
 
         data_blocks = data.split(b" ")
+        if len(data_blocks) < 3:
+            return None
         derivation = data_blocks[1].decode()
-        if len(data_blocks) < 3 or not self._is_valid_derivation_path(derivation):
+        if not self._is_valid_derivation_path(derivation):
             return None
 
         message = b" ".join(data_blocks[2:]).split(b":", 1)
@@ -282,14 +266,18 @@ class SignMessage(Utils):
         address="",
     ):
         """Exports the message signature to a QR code or SD card"""
+        pubkey = binascii.hexlify(self.ctx.wallet.key.account.sec()).decode()
+        at_address = address != ""
+
+        if not self.has_sd_card():
+            self._export_to_qr(sig, pubkey, qr_format, at_address)
+            return MENU_CONTINUE
+
         submenu = Menu(
             self.ctx,
             [
                 (t("Sign to QR code"), lambda: None),
-                (
-                    t("Sign to SD card"),
-                    None if not self.has_sd_card() else lambda: None,
-                ),
+                (t("Sign to SD card"), lambda: None),
             ],
             back_status=lambda: None,
         )
@@ -298,10 +286,7 @@ class SignMessage(Utils):
         if index == submenu.back_index:
             return MENU_CONTINUE
 
-        pubkey = binascii.hexlify(self.ctx.wallet.key.account.sec()).decode()
-
         if index == 0:  # QR
-            at_address = address != ""
             self._export_to_qr(sig, pubkey, qr_format, at_address)
         elif self.has_sd_card():  # SD
             self._export_to_sd(sig, pubkey, message_filename, message, address)
@@ -367,27 +352,21 @@ class SignMessage(Utils):
                 False,
             )
 
-    def sign_message(self):
-        """Sign message user interface"""
-        loaded = self._load_message()
-        if loaded is None:  # user chose Back on the load menu
-            return MENU_CONTINUE
-        data, qr_format, message_filename = loaded
-
+    def sign_message(self, data, qr_format, message_filename):
+        """Sign message user interface, for a message already loaded from
+        camera or SD card (message_filename is empty for camera)"""
+        data = data.encode() if isinstance(data, str) else data
+        signature_data = None
         if message_filename:
             signature_data = self._sign_at_address_from_sd(data)
-            if signature_data:
-                sig, message, address = signature_data
-                self._export_signature(
-                    sig, FORMAT_NONE, message_filename, message, address
-                )
-                return MENU_CONTINUE
-
-        data = data.encode() if isinstance(data, str) else data
-        signature_data = self._sign_at_address_from_qr(data)
+        else:
+            signature_data = self._sign_at_address_from_qr(data)
         if signature_data:
             sig, message, address = signature_data
-            self._export_signature(sig, qr_format, message_filename, message, address)
+            if sig is not None:
+                self._export_signature(
+                    sig, qr_format, message_filename, message, address
+                )
             return MENU_CONTINUE
         sig = self.sign_standard_message(data)
         if sig:

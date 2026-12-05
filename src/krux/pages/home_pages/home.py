@@ -36,6 +36,123 @@ from krux.format import replace_decimal_separator
 from krux.key import TYPE_SINGLESIG
 from krux.kboard import kboard
 
+PSBT_MAGIC = b"psbt\xff"
+PSBT_B64_MAGIC = b"cHNidP8"
+PSBT_UR_TYPES = ("crypto-psbt", "psbt")
+DESCRIPTOR_UR_TYPES = ("crypto-output", "crypto-account")
+DESCRIPTOR_PREFIXES = ("wpkh(", "wsh(", "sh(", "pkh(", "tr(")
+DESCRIPTOR_KV_KEYS = ("Format:", "Policy:", "Derivation:")
+
+
+def _starts_with_psbt_magic(data):
+    return data.startswith(PSBT_MAGIC) or data.startswith(PSBT_B64_MAGIC)
+
+
+def _parses(parse, data):
+    """True if parse(data) does not raise"""
+    try:
+        parse(data)
+        return True
+    except:
+        return False
+
+
+def _is_psbt_data(data):
+    """True if data loaded from the camera is a PSBT (UR, raw, base64/58/43)"""
+    from uUR import UR, Types
+
+    if isinstance(data, UR):
+        if data.type == "bytes":
+            try:
+                return Types.bytes_from_cbor(data.cbor).startswith(PSBT_MAGIC)
+            except:
+                return False
+        return data.type in PSBT_UR_TYPES
+    head = data[: len(PSBT_B64_MAGIC)]  # a slice, encoding all of data copies it
+    if _starts_with_psbt_magic(head if isinstance(head, bytes) else head.encode()):
+        return True
+    if not isinstance(data, str):
+        return False
+    from krux.baseconv import base_decode
+
+    for base in (58, 43):
+        try:
+            if base_decode(data, base).startswith(PSBT_MAGIC):
+                return True
+        except:
+            # decoders raise different exception types on MaixPy
+            pass
+    return False
+
+
+def _is_descriptor_text(text):
+    """True if text looks like a wallet output descriptor (by shape only)"""
+    # only check a slice: strip() and lower() of a large message copy it
+    head = text[:64].lstrip()
+    if head.startswith("{"):
+        return '"descriptor"' in text
+    if all(key in text for key in DESCRIPTOR_KV_KEYS):
+        return True
+    head = head.lower()
+    # MaixPy str.startswith does not take a tuple
+    return any(head.startswith(prefix) for prefix in DESCRIPTOR_PREFIXES)
+
+
+def _decode_text(data):
+    """Returns data as str, or None if it is not text"""
+    if not isinstance(data, bytes):
+        return data
+    try:
+        return data.decode()
+    except:
+        # CPython raises UnicodeDecodeError, MaixPy raises TypeError
+        return None
+
+
+def _is_seed_qr(data):
+    """True if camera data is a 12 or 24 word SeedQR or CompactSeedQR.
+    CompactSeedQR has no checksum: any 16 or 32 bytes that are not plain
+    text count, so a binary hash is refused too"""
+    if len(data) > 96:
+        return False
+    if isinstance(data, str):
+        try:
+            data = data.encode("latin-1")
+        except:
+            try:
+                data = data.encode("shift-jis")
+            except:
+                return False
+    if len(data) in (16, 32):
+        return not all(32 <= b < 127 for b in data)
+    if len(data) not in (48, 96):
+        return False
+    from embit.bip39 import mnemonic_is_valid
+    from embit.wordlists.bip39 import WORDLIST
+
+    try:
+        text = data.decode()
+        words = [WORDLIST[int(text[i : i + 4])] for i in range(0, len(text), 4)]
+    except:
+        return False
+    return text.isdigit() and mnemonic_is_valid(" ".join(words))
+
+
+def _is_psbt_file(filename):
+    """True if an SD file is a PSBT, by extension or by its first bytes"""
+    from krux.sd_card import SDHandler, PSBT_FILE_EXTENSION, B64_FILE_EXTENSION
+
+    name = filename.lower()
+    if name.endswith(PSBT_FILE_EXTENSION) or name.endswith(
+        PSBT_FILE_EXTENSION + B64_FILE_EXTENSION
+    ):
+        return True
+    try:
+        with open(SDHandler.PATH_STR % filename, "rb") as file:
+            return _starts_with_psbt_magic(file.read(7))
+    except OSError:
+        return False
+
 
 class Home(Page):
     """Home is the main menu page of the app"""
@@ -47,6 +164,10 @@ class Home(Page):
             Menu(
                 ctx,
                 [
+                    (t("Scan / Load"), self.scan),
+                    (t("Wallet"), self.wallet),
+                    (t("Address"), self.addresses_menu),
+                    (t("Extended Public Key"), self.public_key),
                     (
                         t("Backup Mnemonic"),
                         (
@@ -55,10 +176,6 @@ class Home(Page):
                             else None
                         ),
                     ),
-                    (t("Extended Public Key"), self.public_key),
-                    (t("Wallet"), self.wallet),
-                    (t("Address"), self.addresses_menu),
-                    (t("Sign"), self.sign),
                     (shtn_reboot_label, self.shutdown),
                 ],
                 back_label=None,
@@ -204,62 +321,121 @@ class Home(Page):
         adresses = Addresses(self.ctx)
         return adresses.addresses_menu()
 
-    def sign(self):
-        """Handler for the 'sign' menu item"""
-        submenu = Menu(
-            self.ctx,
-            [
-                ("PSBT", self.sign_psbt),
-                (t("Message"), self.sign_message),
-            ],
-        )
-        submenu.run_loop()
-        return MENU_CONTINUE
-
-    def load_psbt(self):
-        """Loads a PSBT from camera or SD card"""
-
+    def scan(self):
+        """Handler for the 'scan' menu item: loads data from the camera or SD
+        card, detects what it is and runs the matching flow (PSBT signing,
+        wallet descriptor load or address check), else asks what to do"""
         load_method = self.load_method()
-
-        if load_method > LOAD_FROM_SD:
-            return None  # user chose Back
-
         if load_method == LOAD_FROM_CAMERA:
             from krux.pages.qr_capture import QRCodeCapture
 
-            qr_capture = QRCodeCapture(self.ctx)
-            data, qr_format = qr_capture.qr_capture_loop()
+            data, qr_format = QRCodeCapture(self.ctx).qr_capture_loop()
             if data is None:
-                return None  # user left the QR scanner
-            return (data, qr_format, "")
+                return MENU_CONTINUE
+            if _is_psbt_data(data):
+                return self.sign_psbt(data, qr_format, "")
+            return self._scan_dispatch(data, qr_format, "")
+        if load_method == LOAD_FROM_SD:
+            return self._scan_from_sd()
+        return MENU_CONTINUE
 
-        # If load_method == LOAD_FROM_SD
+    def _scan_from_sd(self):
+        """Picks an SD file and signs it if it is a PSBT, else dispatches it.
+        PSBT files are not read here, the signer streams them from the card"""
         from krux.pages.utils import Utils
-        from krux.sd_card import PSBT_FILE_EXTENSION, B64_FILE_EXTENSION
+        from krux.sd_card import SDHandler
 
-        utils = Utils(self.ctx)
-        psbt_filename, _ = utils.load_file(
-            [PSBT_FILE_EXTENSION, B64_FILE_EXTENSION],
-            prompt=False,
-            only_get_filename=True,
-        )
-        if not psbt_filename:
-            return None  # user backed out of the SD file browser
-        return (None, FORMAT_NONE, psbt_filename)
+        filename, _ = Utils(self.ctx).load_file(prompt=False, only_get_filename=True)
+        if not filename:
+            return MENU_CONTINUE
+        if _is_psbt_file(filename):
+            return self.sign_psbt(None, FORMAT_NONE, filename)
+        try:
+            with SDHandler() as sd:
+                data = sd.read_binary(filename)
+        except (OSError, MemoryError):
+            # MemoryError: any file can be picked, the file may not fit in RAM
+            gc.collect()
+            self.flash_error(t("Failed to load"))
+            return MENU_CONTINUE
+        return self._scan_dispatch(data, FORMAT_NONE, filename)
 
-    def _sign_menu(self, signer, psbt_filename, outputs):
+    def _scan_dispatch(self, data, qr_format, filename):
+        """Sends non-PSBT scanned data to the flow it says it is for: a wallet
+        descriptor, an address or a signmessage request. Anything else could
+        be a message, a hash, or encoded or encrypted data, and only the user
+        knows which, so they pick what to do with it"""
+        from uUR import UR
+        from krux.wallet import parse_wallet, parse_address
+
+        persisted = bool(filename)
+        if isinstance(data, UR):
+            if data.type in DESCRIPTOR_UR_TYPES or _parses(parse_wallet, data):
+                return self._scan_descriptor(data, qr_format, persisted)
+            self.flash_error(t("Failed to load"))
+            return MENU_CONTINUE
+
+        text = _decode_text(data)
+        if text is not None:
+            if _is_descriptor_text(text) or _parses(parse_wallet, text):
+                return self._scan_descriptor(text, qr_format, persisted)
+            # strip inside _parses: a large message may not fit a copy in RAM
+            if _parses(lambda data: parse_address(data.strip()), text):
+                from krux.pages.home_pages.addresses import Addresses
+
+                Addresses(self.ctx).verify_address(text.strip())
+                return MENU_CONTINUE
+            if text.startswith("signmessage "):
+                from krux.pages.home_pages.sign_message_ui import SignMessage
+
+                return SignMessage(self.ctx).sign_message(data, qr_format, filename)
+        del text  # a full copy of data for SD files, free it before signing
+        if not filename and _is_seed_qr(data):
+            # a seed is never a message, and signing a CompactSeedQR as a raw
+            # hash would show the seed. SD files are picked on purpose
+            self.flash_error(t("Failed to load"))
+            return MENU_CONTINUE
+        return self._scan_unknown(data, qr_format, filename)
+
+    def _scan_unknown(self, data, qr_format, filename):
+        """Asks what to do with data that does not say what it is"""
         submenu = Menu(
             self.ctx,
-            [
-                (t("Review Again"), lambda: None),
-                (t("Sign to QR code"), lambda: None),
-                (
-                    t("Sign to SD card"),
-                    None if not self.has_sd_card() else lambda: None,
-                ),
-            ],
+            [(t("Sign"), lambda: None), (t("Datum Tool"), lambda: None)],
             back_status=lambda: None,
         )
+        index, _ = submenu.run_loop()
+        if index == 0:
+            from krux.pages.home_pages.sign_message_ui import SignMessage
+
+            return SignMessage(self.ctx).sign_message(data, qr_format, filename)
+        if index == 1:
+            from krux.pages.datum_tool import DatumTool
+
+            contents = _decode_text(data)
+            if contents is None:
+                contents = data
+            elif filename and contents[-1:] == "\n":
+                contents = contents[:-1]
+            page = DatumTool(self.ctx)
+            page.contents = contents
+            page.title = filename.split("/")[-1] if filename else "QR Contents"
+            return page.view_contents()
+        return MENU_CONTINUE
+
+    def _scan_descriptor(self, wallet_data, qr_format, persisted):
+        from krux.pages.home_pages.wallet_descriptor import WalletDescriptor
+
+        return WalletDescriptor(self.ctx).load_wallet(wallet_data, qr_format, persisted)
+
+    def _sign_menu(self, signer, psbt_filename, outputs):
+        items = [
+            (t("Review Again"), lambda: None),
+            (t("Sign to QR code"), lambda: None),
+        ]
+        if self.has_sd_card():
+            items.append((t("Sign to SD card"), lambda: None))
+        submenu = Menu(self.ctx, items, back_status=lambda: None)
         index, _ = submenu.run_loop()
 
         while index == 0:  # Review PSBT
@@ -358,6 +534,7 @@ class Home(Page):
             not self.ctx.wallet.is_loaded()
             and self.ctx.wallet.key.policy_type != TYPE_SINGLESIG
         ):
+            self.ctx.display.clear()
             self.ctx.display.draw_centered_text(
                 t("Warning:")
                 + " "
@@ -502,18 +679,12 @@ class Home(Page):
 
             self.ctx.input.wait_for_button()
 
-    def sign_psbt(self):
-        """Handler for the 'sign psbt' menu item"""
+    def sign_psbt(self, data, qr_format, psbt_filename):
+        """Signs a PSBT already loaded from camera (data) or SD (psbt_filename)"""
 
         # pre load warns
         if not self._pre_load_psbt_warn():
             return MENU_CONTINUE
-
-        # Load a PSBT
-        loaded = self.load_psbt()
-        if loaded is None:  # user chose Back on the load menu
-            return MENU_CONTINUE
-        data, qr_format, psbt_filename = loaded
 
         # DISABLED to avoid false "Decrypt?" on normal PSBTs as KEF
         # try:
@@ -561,10 +732,3 @@ class Home(Page):
 
         # sign menu
         return self._sign_menu(signer, psbt_filename, outputs)
-
-    def sign_message(self):
-        """Handler for the 'sign message' menu item"""
-        from krux.pages.home_pages.sign_message_ui import SignMessage
-
-        message_signer = SignMessage(self.ctx)
-        return message_signer.sign_message()

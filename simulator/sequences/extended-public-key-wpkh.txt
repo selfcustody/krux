@@ -1,7 +1,7 @@
 include _load-12-word-mnemonic.txt
 
 # Navigate to Extended Public Key
-press BUTTON_B
+x3 press BUTTON_B
 
 screenshot extended-public-key-selected.png
 

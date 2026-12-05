@@ -3,7 +3,7 @@ include _load-12-word-mnemonic.txt
 include set-to-miniscript-testnet.txt
 
 # Navigate to Wallet Descriptor
-x2 press BUTTON_B
+press BUTTON_B
 x2 press BUTTON_A
 
 #Load from QR code

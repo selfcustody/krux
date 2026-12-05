@@ -1,7 +1,7 @@
 include _load-12-word-mnemonic.txt
 
 # Navigate to Wallet
-x2 press BUTTON_B
+press BUTTON_B
 press BUTTON_A
 
 screenshot wallet_home_options.png
