@@ -890,3 +890,121 @@ def test_store_flash_read_non_dict_json_raises_and_preserves(m5stickv, mocker):
     # file opened for read only; never opened for write (no truncation)
     assert open_mock.call_count == 1
     write_handle().write.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# store_encrypted_kef() write side: a failed save must be reported to the
+# caller (so the UI can say so), and an SD card file that shrinks must be
+# padded so no stale bytes are left behind.
+# ---------------------------------------------------------------------------
+
+
+def test_store_sd_write_failure_returns_false(m5stickv, mocker, mock_file_operations):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    with patch("krux.sd_card.open", new=mocker.mock_open(read_data="{}")) as m:
+        m().write.side_effect = OSError("card is read-only")
+        success = storage.store_encrypted_kef(
+            "KEFecbID", KEF_ENVELOPE_ECB, sd_card=True
+        )
+    assert success is False
+
+
+def test_store_sd_pads_contents_to_original_length(
+    m5stickv, mocker, mock_file_operations
+):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    # the existing file is longer than what is about to be written
+    padding = " " * 150
+    existing = "{}" + padding
+    mocker.patch("krux.sd_card.SDHandler.read", return_value=existing)
+    with patch("krux.sd_card.open", new=mocker.mock_open(read_data="{}")) as m:
+        success = storage.store_encrypted_kef(
+            "KEFecbID", KEF_ENVELOPE_ECB, sd_card=True
+        )
+    assert success is True
+    written = m().write.call_args[0][0]
+    assert written == KEF_ECBENTROPY_ONLY_JSON + " " * (
+        len(existing) - len(KEF_ECBENTROPY_ONLY_JSON)
+    )
+    assert len(written) == len(existing)
+
+
+def test_store_sd_does_not_pad_when_contents_grow(
+    m5stickv, mocker, mock_file_operations
+):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    with patch("krux.sd_card.open", new=mocker.mock_open(read_data="{}")) as m:
+        storage.store_encrypted_kef("KEFecbID", KEF_ENVELOPE_ECB, sd_card=True)
+    written = m().write.call_args[0][0]
+    assert written == KEF_ECBENTROPY_ONLY_JSON
+    assert not written.endswith(" ")
+
+
+def test_store_flash_write_failure_returns_false(m5stickv, mocker):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data="{}")):
+        storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    read_handle = mocker.mock_open(read_data="{}")
+    write_handle = mocker.mock_open()
+    write_handle().write.side_effect = OSError("flash is full")
+    mocker.patch(
+        "krux.encryption.open",
+        side_effect=[read_handle.return_value, write_handle.return_value],
+    )
+    success = storage.store_encrypted_kef("KEFecbID", KEF_ENVELOPE_ECB, sd_card=False)
+    assert success is False
+
+
+def test_store_flash_open_for_write_failure_returns_false(m5stickv, mocker):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data="{}")):
+        storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    read_handle = mocker.mock_open(read_data="{}")
+    mocker.patch(
+        "krux.encryption.open",
+        side_effect=[read_handle.return_value, OSError("cannot open")],
+    )
+    success = storage.store_encrypted_kef("KEFecbID", KEF_ENVELOPE_ECB, sd_card=False)
+    assert success is False
+
+
+# ---------------------------------------------------------------------------
+# Legacy (pre-KEF) seeds.json entries with unusable fields must fail to decrypt
+# (return None) rather than crash.
+# ---------------------------------------------------------------------------
+
+
+def test_decrypt_legacy_entry_with_invalid_iterations_returns_none(m5stickv, mocker):
+    from krux.encryption import MnemonicStorage
+
+    mocker.patch("krux.encryption.SDHandler", side_effect=OSError)
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data="{}")):
+        storage = MnemonicStorage()
+    data = base64.b64encode(CBC_ENCRYPTED_WORDS).decode()
+    for bad_iterations in (None, "1000", 1000.0):
+        storage.stored = {
+            "legacyID": {
+                "key_iterations": bad_iterations,
+                "version": 1,
+                "data": data,
+            }
+        }
+        assert storage.decrypt(TEST_KEY, "legacyID") is None
