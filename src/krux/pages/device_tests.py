@@ -114,6 +114,8 @@ class DeviceTests(Page):
             self.multi_layer_decrypt,
             self.hw_acc_hashing,
             self.deflate_compression,
+            self.ecdsa_signatures,
+            self.schnorr_signatures,
             self.touch_gestures,
             # # all below are prototyping/pseudo-tests
             # self.test_success,
@@ -447,6 +449,52 @@ class DeviceTests(Page):
                 raise AssertionError("failed to decompress control from {}".format(src))
             results.append("{} decompress: ok".format(src))
         return "\n\n".join(results)
+
+    def ecdsa_signatures(self, interactive=False):
+        """
+        signs w/ embit through the firmware's secp256k1 module, expecting the
+        RFC6979 signature every libsecp256k1 version gives; this case only
+        reaches low-R after one grinding round
+        """
+        from binascii import hexlify, unhexlify
+        from embit.ec import PrivateKey, Signature
+
+        key = PrivateKey(b"\x00" * 31 + b"\x03")
+        msg = b"\x00" * 32
+        expected = unhexlify(
+            "3044022063af64e70e5494c0c707c3fdda0f8bfc35530bee0e1761d449e129318fb7f548"
+            "0220196de2bfcae1a98b7ac1c1a4b78cc120cc788ecbee64413663758f8a3bc3ad52"
+        )
+
+        sig = key.sign(msg).serialize()
+        if sig != expected:
+            raise AssertionError("calculated: {}".format(hexlify(sig).decode()))
+        # firmware upgrades verify ECDSA signatures
+        if not key.verify(Signature.parse(expected), msg):
+            raise AssertionError("expected signature failed to verify")
+        return "sign: ok\n\nverify: ok"
+
+    def schnorr_signatures(self, interactive=False):
+        """
+        signs w/ embit through the firmware's secp256k1 module, expecting
+        BIP-340 test vector 0 (all zero aux)
+        """
+        from binascii import hexlify, unhexlify
+        from embit.ec import PrivateKey, SchnorrSig
+
+        key = PrivateKey(b"\x00" * 31 + b"\x03")
+        msg = b"\x00" * 32
+        expected = unhexlify(
+            "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca8215"
+            "25f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0"
+        )
+
+        sig = key.schnorr_sign(msg).serialize()
+        if sig != expected:
+            raise AssertionError("calculated: {}".format(hexlify(sig).decode()))
+        if not key.schnorr_verify(SchnorrSig.parse(expected), msg):
+            raise AssertionError("expected signature failed to verify")
+        return "sign: ok\n\nverify: ok"
 
     def touch_gestures(self, interactive=False):
         """test touchscreen gestures interactively -- if available"""
