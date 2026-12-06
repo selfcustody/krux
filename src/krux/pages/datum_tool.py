@@ -437,7 +437,7 @@ class DatumTool(Page):
 
         # Helper function to check if character is alphanumeric
         def is_alnum(c):
-            return ("A" <= c <= "Z") or ("0" <= c <= "9") or c in (" $%*+-./:")
+            return ("A" <= c <= "Z") or ("0" <= c <= "9") or c in " $%*+-./:"
 
         seedqrview_thresh = QR_CAPACITY_BYTE[STATIC_QR_MAX_SIZE]
         if not isinstance(self.contents, bytes):
