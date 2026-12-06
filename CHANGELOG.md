@@ -1,3 +1,16 @@
+# Changelog XX.XX.X
+
+### libsecp256k1 v0.8.0
+Firmware replaces secp256k1-embedded with bitcoin-core/secp256k1 v0.8.0, and embit's secp256k1-zkp pin moves to upstream v0.8.0 plus later merges. Together with the embit update, firmware is about 73 KB smaller on every device.
+
+Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ from the ones earlier versions produced for the same key and transaction. They remain valid and deterministic. ECDSA signatures are unchanged.
+
+### Improvements
+  - on-device Test Suite checks ECDSA and Schnorr signatures.
+
+### DevOps Hardening
+  - embit no longer falls back to pure Python secp256k1: tests and the simulator need `uv run poe secp256k1-build`.
+
 # Changelog 26.11.0 - November 2026
 
 ### Features

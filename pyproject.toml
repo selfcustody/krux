@@ -113,21 +113,19 @@ vulture-whitelist.ref = "vulture-make"
 
 # secp256k1 tasks
 # Builds the libsecp256k1-zkp pinned by the embit submodule and drops it where
-# embit's ctypes backend looks for it. Without it embit falls back to its pure
-# Python EC implementation, which is slower and does not always behave like the
-# C library the firmware runs.
+# embit's ctypes backend looks for it. embit has no pure Python fallback:
+# without a library it can load, importing it fails. Run the build again after
+# every embit bump.
 secp256k1-build = { shell = """
 make -C vendor/embit/secp256k1
 mkdir -p vendor/embit/src/embit/util/prebuilt
 cp vendor/embit/secp256k1/build/libsecp256k1_* vendor/embit/src/embit/util/prebuilt/
 """ }
+# Fails if embit cannot load a libsecp256k1, otherwise shows the one it loaded
 secp256k1-check = { shell = '''python -c "
-import sys
 from embit.util import secp256k1
 
-using_c = hasattr(secp256k1, '_secp')
-print('embit secp256k1 backend:', 'C library' if using_c else 'pure Python')
-sys.exit(0 if using_c else 1)
+print('embit secp256k1 library:', secp256k1._secp._name)
 "''' }
 
 # test tasks

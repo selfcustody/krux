@@ -242,7 +242,7 @@ def test_fail_multi_layer_decrypt(m5stickv, mocker, mock_multi_layer_decrypt):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -274,7 +274,7 @@ def test_fail_hw_acc_hashing(m5stickv, mocker, mock_hw_acc_hashing):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 50%\nfailed: 2/4", info_box=True
+                "Test Suite Results\nsuccess rate: 66%\nfailed: 2/6", info_box=True
             )
         ]
     )
@@ -308,7 +308,7 @@ def test_fail_sha256(m5stickv, mocker, mock_hashlib_sha256):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -344,7 +344,7 @@ def test_fail_hexilify(m5stickv, mocker, mock_hexlify_endianess):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -380,7 +380,7 @@ def test_fail_b2a_base64(m5stickv, mocker, mock_b2a_base64_endianess):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -425,7 +425,7 @@ def test_fail_deflate_compression(m5stickv, mocker, mock_deflate):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -456,7 +456,7 @@ def test_fail_maixpy_code(m5stickv, mocker, mock_maixpy_code):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
@@ -487,10 +487,73 @@ def test_fail_zlib_code(m5stickv, mocker, mock_zlib_code):
     page.ctx.display.draw_hcentered_text.assert_has_calls(
         [
             mocker.call(
-                "Test Suite Results\nsuccess rate: 75%\nfailed: 1/4", info_box=True
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
             )
         ]
     )
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+@pytest.mark.parametrize(
+    "target, value",
+    [
+        ("embit.ec.PrivateKey.sign", "bad_sig"),
+        ("embit.ec.PrivateKey.verify", False),
+        ("embit.ec.PrivateKey.schnorr_sign", "bad_sig"),
+    ],
+)
+def test_fail_signatures(m5stickv, mocker, target, value):
+    """A wrong signature or a failed verification fails the signing tests"""
+    from krux.pages.device_tests import DeviceTests
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+
+    if value == "bad_sig":
+        value = mocker.Mock(serialize=lambda: b"\x00" * 64)
+    mocked = mocker.patch(target, return_value=value)
+
+    BTN_SEQUENCE = (BUTTON_PAGE_PREV, BUTTON_ENTER)
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DeviceTests(ctx)
+    page.test_suite()
+
+    mocked.assert_called()
+    page.ctx.display.draw_hcentered_text.assert_has_calls(
+        [
+            mocker.call(
+                "Test Suite Results\nsuccess rate: 83%\nfailed: 1/6", info_box=True
+            )
+        ]
+    )
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+@pytest.mark.parametrize(
+    "test_name, expected",
+    [
+        ("ecdsa_signatures", "sign: ok\n\nverify: ok"),
+        ("schnorr_signatures", "sign: ok"),
+    ],
+)
+def test_run_one_test_signatures(m5stickv, mocker, test_name, expected):
+    from krux.pages.device_tests import DeviceTests
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+
+    BTN_SEQUENCE = (
+        BUTTON_ENTER,  # hit enter to proceed
+        BUTTON_PAGE_PREV,  # select back
+        BUTTON_ENTER,  # go back
+    )
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = DeviceTests(ctx)
+    test = getattr(page, test_name)
+
+    # since bypassing test-suite, fake existing results
+    page.results = [(test, False)]
+    page.run_one_test(test)
+    assert page.results == [(test, True)]
+    ctx.display.draw_hcentered_text.assert_any_call(expected, offset_y=mocker.ANY)
 
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
