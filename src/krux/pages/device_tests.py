@@ -460,10 +460,11 @@ class DeviceTests(Page):
         from embit.ec import PrivateKey, Signature
 
         key = PrivateKey(b"\x00" * 31 + b"\x03")
-        msg = b"\x00" * 32
+        # a zero msg would leave the generator out of verify (u1 = 0)
+        msg = bytes(range(32))
         expected = unhexlify(
-            "3044022063af64e70e5494c0c707c3fdda0f8bfc35530bee0e1761d449e129318fb7f548"
-            "0220196de2bfcae1a98b7ac1c1a4b78cc120cc788ecbee64413663758f8a3bc3ad52"
+            "3044022019ba3ded6442f0b62ced98b529c1720cdb7c880932e6cbdfd1a0fa7e1c4a15f8"
+            "0220512e43af294ba02ef3134272c462a7b0f855bd98c7bce383d5ba8d3d5bd1059c"
         )
 
         sig = key.sign(msg).serialize()
