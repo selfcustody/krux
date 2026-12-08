@@ -49,17 +49,17 @@ Retrieve an [encrypted mnemonic previously stored](./navigating-the-main-menu.md
 <img src="../../../img/maixpy_m5stickv/load-mnemonic-other-formats-250.png" align="right" class="m5stickv">
 <img src="../../../img/maixpy_amigo/load-mnemonic-other-formats-300.png" align="right" class="amigo">
 
-Specialist backup formats are grouped in one menu: `Tinyseed (scan)`, `Binary Grid (manual)`, `OneKey KeyTag (scan)`, `Binary Grid (scan)`, `Word Numbers`, `Stackbit 1248 (manual)`, and `Stackbit 1248 (scan)`.
+Specialist backup formats are grouped in one menu: `Tinyseed`, `Binary Grid`, `OneKey KeyTag`, `Word Numbers`, and `Stackbit 1248`. Each backup plate format then offers `scan`, to read it with the camera, or `manual`, to enter it on screen. The manual option of Tinyseed and OneKey KeyTag opens the binary grid.
 
 <div style="clear: both"></div>
 
-#### Tinyseed (scan)
+#### Tinyseed
 
 [Tinyseed](https://tinyseed.io/) directly encodes a seed as binary on a compact backup plate. Krux can scan a completed Tinyseed with its camera.
 
 Place the backup over a black background and fill punched areas with black to improve contrast. You can also scan a [thermally printed version](../features/printing/printing.md) or a completed template. See the [encoded examples](../features/tinyseed.md) and [transcription templates](../templates/index.md).
 
-#### Binary Grid (manual)
+#### Binary Grid: manual
 
 <img src="../../../img/maixpy_m5stickv/load-mnemonic-via-tinyseed-filled-250.png" align="right" class="m5stickv">
 <img src="../../../img/maixpy_amigo/load-mnemonic-via-tinyseed-filled-300.png" align="right" class="amigo">
@@ -73,11 +73,11 @@ Enter each BIP39 word number (1-2048) in binary by toggling its bits. Krux calcu
 
 <div style="clear: both"></div>
 
-#### OneKey KeyTag (scan)
+#### OneKey KeyTag
 
 [OneKey KeyTag](https://onekey.so/products/onekey-keytag/) also stores a seed as a compact binary pattern. Use the camera to scan the completed plate.
 
-#### Binary Grid (scan)
+#### Binary Grid: scan
 
 Use the camera to scan another supported binary-grid backup or a completed
 transcription template.
@@ -97,7 +97,7 @@ Word numbers can also be entered in hexadecimal from `0x1` to `0x800`, or in oct
 
 <div style="clear: both"></div>
 
-#### Stackbit 1248 (manual)
+#### Stackbit 1248: manual
 
 <img src="../../../img/maixpy_m5stickv/load-mnemonic-via-stackbit-filled-250.png" align="right" class="m5stickv">
 <img src="../../../img/maixpy_amigo/load-mnemonic-via-stackbit-filled-300.png" align="right" class="amigo">
@@ -106,7 +106,7 @@ Enter each BIP39 word number with the [Stackbit 1248](https://stackbit.me/produt
 
 <div style="clear: both"></div>
 
-#### Stackbit 1248 (scan)
+#### Stackbit 1248: scan
 
 Krux can also scan a completed Stackbit 1248 plate with its camera. Place the plate over a black background and fill the marked dots with black to improve contrast. The capture is automatic. For 24 words, Krux captures words 1-12 first, then asks you to turn the plate to scan words 13-24. If both faces together fail the checksum, one was misread and Krux asks you to scan words 1-12 again.
 
