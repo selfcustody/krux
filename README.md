@@ -106,7 +106,7 @@ Before the first run, and again after every `embit` submodule update, build the 
 uv run poe secp256k1-build
 ```
 
-`embit` has no pure Python fallback: without a `libsecp256k1` it can load, importing it fails, so neither the tests nor the simulator run. To check which library your setup loads:
+`embit` has no pure Python fallback: without a `libsecp256k1` it can load, importing it fails, so neither the tests nor the simulator run. To check that your setup loads the library built above, and not another one found on your system:
 ```bash
 uv run poe secp256k1-check
 ```

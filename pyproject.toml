@@ -112,20 +112,28 @@ vulture-make = { shell = "vulture src --make-whitelist > vulture_whitelist.py" }
 vulture-whitelist.ref = "vulture-make"
 
 # secp256k1 tasks
-# Builds the libsecp256k1-zkp pinned by the embit submodule and drops it where
-# embit's ctypes backend looks for it. embit has no pure Python fallback:
-# without a library it can load, importing it fails. Run the build again after
-# every embit bump.
+# Builds the libsecp256k1-zkp pinned by the embit submodule and copies it to
+# the first place embit's ctypes backend looks, ahead of any system library.
+# embit has no pure Python fallback: without a library it can load, importing
+# it fails. Run the build again after every embit bump.
 secp256k1-build = { shell = """
 make -C vendor/embit/secp256k1
-mkdir -p vendor/embit/src/embit/util/prebuilt
-cp vendor/embit/secp256k1/build/libsecp256k1_* vendor/embit/src/embit/util/prebuilt/
+mkdir -p vendor/embit/secp256k1/secp256k1-zkp/.libs
+for lib in vendor/embit/secp256k1/build/libsecp256k1_*; do
+  cp "$lib" "vendor/embit/secp256k1/secp256k1-zkp/.libs/libsecp256k1.${lib##*.}"
+done
 """ }
-# Fails if embit cannot load a libsecp256k1, otherwise shows the one it loaded
+# Shows the libsecp256k1 embit loaded, and fails unless it is the one that
+# secp256k1-build made, as when that build is missing or older than the pin
 secp256k1-check = { shell = '''python -c "
+import os
 from embit.util import secp256k1
 
-print('embit secp256k1 library:', secp256k1._secp._name)
+lib = secp256k1._secp._name
+print('embit secp256k1 library:', lib)
+libs = os.path.realpath('vendor/embit/secp256k1/secp256k1-zkp/.libs')
+same_dir = os.path.dirname(os.path.realpath(lib)) == libs
+assert os.path.isabs(lib) and same_dir, 'expected one from ' + libs
 "''' }
 
 # test tasks
