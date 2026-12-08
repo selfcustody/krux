@@ -67,34 +67,40 @@ class MnemonicLoader(Page):
 
     def load_other_formats(self):
         """Handler for the 'load mnemonic > other formats' menu item."""
-        scan_suffix = " ({})".format(t("scan"))
-        manual_suffix = " ({})".format(t("manual"))
-        binary_grid = t("Binary Grid")
         submenu = Menu(
             self.ctx,
             [
-                (
-                    "Tinyseed" + scan_suffix,
-                    lambda: self.load_key_from_tiny_seed_image("Tinyseed"),
-                ),
-                (binary_grid + manual_suffix, self.load_key_from_tiny_seed),
-                (
-                    "OneKey KeyTag" + scan_suffix,
-                    lambda: self.load_key_from_tiny_seed_image("OneKey KeyTag"),
-                ),
-                (
-                    binary_grid + scan_suffix,
-                    lambda: self.load_key_from_tiny_seed_image("Binary Grid"),
-                ),
+                ("Tinyseed", lambda: self._grid_scan_or_manual("Tinyseed")),
+                (t("Binary Grid"), lambda: self._grid_scan_or_manual("Binary Grid")),
+                ("OneKey KeyTag", lambda: self._grid_scan_or_manual("OneKey KeyTag")),
                 (t("Word Numbers"), self.pre_load_key_from_digits),
-                ("Stackbit 1248" + manual_suffix, self.load_key_from_1248),
-                ("Stackbit 1248" + scan_suffix, self.load_key_from_1248_scan),
+                (
+                    "Stackbit 1248",
+                    lambda: self._scan_or_manual(
+                        self.load_key_from_1248_scan, self.load_key_from_1248
+                    ),
+                ),
             ],
         )
         index, status = submenu.run_loop()
         if index == submenu.back_index:
             return MENU_CONTINUE
         return status
+
+    def _scan_or_manual(self, scan, manual):
+        """Submenu to choose between scanning a backup or entering it manually"""
+        submenu = Menu(self.ctx, [(t("scan"), scan), (t("manual"), manual)])
+        index, status = submenu.run_loop()
+        if index == submenu.back_index:
+            return MENU_CONTINUE
+        return status
+
+    def _grid_scan_or_manual(self, grid_type):
+        """Scan or manual submenu for the binary grid formats"""
+        return self._scan_or_manual(
+            lambda: self.load_key_from_tiny_seed_image(grid_type),
+            lambda: self.load_key_from_tiny_seed(grid_type),
+        )
 
     def load_mnemonic_from_storage(self):
         """Handler to 'load mnemonic'>'from storage"""
@@ -274,7 +280,7 @@ class MnemonicLoader(Page):
             return self._load_key_from_words(words)
         return MENU_CONTINUE
 
-    def load_key_from_tiny_seed(self):
+    def load_key_from_tiny_seed(self, grid_type="Binary Grid"):
         """Menu handler to manually load key from Tinyseed sheet metal storage method"""
         from krux.pages.tiny_seed import TinySeed
 
@@ -282,7 +288,8 @@ class MnemonicLoader(Page):
         if not len_mnemonic:
             return MENU_CONTINUE
 
-        tiny_seed = TinySeed(self.ctx, label=t("Binary Grid"))
+        label = t("Binary Grid") if grid_type == "Binary Grid" else grid_type
+        tiny_seed = TinySeed(self.ctx, label=label)
         words = tiny_seed.enter_tiny_seed(len_mnemonic == 24)
         del tiny_seed
         if words is not None:
