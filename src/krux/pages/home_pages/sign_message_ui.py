@@ -359,7 +359,7 @@ class SignMessage(Utils):
         signature_data = None
         if message_filename:
             signature_data = self._sign_at_address_from_sd(data)
-        else:
+        if not signature_data:
             signature_data = self._sign_at_address_from_qr(data)
         if signature_data:
             sig, message, address = signature_data

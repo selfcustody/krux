@@ -577,11 +577,29 @@ def test_sign_at_address_short_input_falls_back(mocker, m5stickv, tdata):
         (b"signmessage", ""),
         (b"signmessage m/84h/0h/0h ascii:hi", ""),
         (b"hi\nm/84h\np2wpkh", "msg.txt"),
-        # the QR signmessage format is not read from SD files
-        (b"signmessage m/84h/0h/0h/0/0 ascii:hello\n", "msg.txt"),
     ]:
         ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_SIGNING_KEY))
         signer = SignMessage(ctx)
         standard = mocker.patch.object(signer, "sign_standard_message", return_value="")
         signer.sign_message(data, FORMAT_NONE, filename)
         standard.assert_called_once_with(data)
+
+
+def test_sign_at_address_qr_format_from_sd(mocker, m5stickv, tdata):
+    """an SD file in the QR signmessage format signs at the address, as on
+    develop, not as a standard message over the whole request"""
+    from krux.pages.home_pages.sign_message_ui import SignMessage
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_SIGNING_KEY))
+    signer = SignMessage(ctx)
+    at_address = mocker.patch.object(signer, "_sign_at_address", return_value=None)
+    standard = mocker.patch.object(signer, "sign_standard_message")
+
+    signer.sign_message(
+        b"signmessage m/84h/0h/0h/0/0 ascii:hello", FORMAT_NONE, "msg.txt"
+    )
+    at_address.assert_called_once()
+    assert at_address.call_args[0][:2] == (b"hello", "m/84h/0h/0h/0/0")
+    standard.assert_not_called()

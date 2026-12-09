@@ -152,6 +152,22 @@ def tdata(mocker):
     # Use the command below on linux to see the binary PSBT as BASE64
     # base64 binary.psbt | tr -d '\n\r'
 
+    BLUEWALLET_MULTISIG_FILE = """# BlueWallet Multisig setup file
+Name: BlueWallet Multisig Wallet
+Policy: 2 of 3
+Derivation: m/48'/0'/0'/2'
+Format: P2WSH
+
+55f8fc5d:
+xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+3e15470d:
+xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
+
+d3a80c8b:
+xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
+"""
+
     return namedtuple(
         "TestData",
         [
@@ -208,6 +224,7 @@ def tdata(mocker):
             "P2WSH_PSBT_B64",
             "SIGNED_P2WSH_PSBT_B64",
             "P2WPKH_HIGH_FEE_PSBT",
+            "BLUEWALLET_MULTISIG_FILE",
         ],
     )(
         TEST_12_WORD_MNEMONIC,
@@ -263,6 +280,7 @@ def tdata(mocker):
         P2WSH_PSBT_B64,
         SIGNED_P2WSH_PSBT_B64,
         P2WPKH_HIGH_FEE_PSBT,
+        BLUEWALLET_MULTISIG_FILE,
     )
 
 
@@ -1939,6 +1957,7 @@ def test_is_psbt_data_rejects_messages(mocker, m5stickv):
     ]:
         assert not _is_psbt_data(msg), msg
     assert not _is_psbt_data(UR("crypto-output", b"\xa0"))
+    assert not _is_psbt_data(UR("bytes", b"\xff"))  # not valid CBOR
 
 
 def test_is_psbt_file(mocker, m5stickv, tdata):
@@ -2309,6 +2328,22 @@ def test_scan_undecodable_bytes_go_to_message(mocker, m5stickv, tdata):
     verify_address.assert_not_called()
 
 
+def test_scan_load_method_back(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    # Load from camera > Load from SD card > Back
+    ctx, home, sign_message, load_wallet, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    load_file = _patch_sd(mocker, "note.txt")
+
+    assert home.scan() == MENU_CONTINUE
+    load_file.assert_not_called()
+    sign_message.assert_not_called()
+    load_wallet.assert_not_called()
+
+
 def test_scan_back_returns_continue_without_flash(mocker, m5stickv, tdata):
     from krux.pages import MENU_CONTINUE
 
@@ -2336,23 +2371,6 @@ def test_scan_address_with_trailing_newline_is_stripped(mocker, m5stickv, tdata)
     sign_message.assert_not_called()
 
 
-BLUEWALLET_MULTISIG_FILE = """# BlueWallet Multisig setup file
-Name: BlueWallet Multisig Wallet
-Policy: 2 of 3
-Derivation: m/48'/0'/0'/2'
-Format: P2WSH
-
-55f8fc5d:
-xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
-
-3e15470d:
-xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
-
-d3a80c8b:
-xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
-"""
-
-
 def test_scan_dispatches_key_value_descriptor_file(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.qr import FORMAT_NONE
@@ -2360,10 +2378,12 @@ def test_scan_dispatches_key_value_descriptor_file(mocker, m5stickv, tdata):
     ctx, home, sign_message, load_wallet, _ = _scan_home(
         mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
     )
-    _patch_sd(mocker, "w.txt", BLUEWALLET_MULTISIG_FILE.encode())
+    _patch_sd(mocker, "w.txt", tdata.BLUEWALLET_MULTISIG_FILE.encode())
 
     home.scan()
-    load_wallet.assert_called_once_with(BLUEWALLET_MULTISIG_FILE, FORMAT_NONE, True)
+    load_wallet.assert_called_once_with(
+        tdata.BLUEWALLET_MULTISIG_FILE, FORMAT_NONE, True
+    )
     sign_message.assert_not_called()
 
 
@@ -2386,8 +2406,8 @@ def test_scan_bad_key_value_file_shows_error(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.qr import FORMAT_NONE
 
-    bad = BLUEWALLET_MULTISIG_FILE.replace("Format: P2WSH", "Format: P2TR")
-    assert bad != BLUEWALLET_MULTISIG_FILE
+    bad = tdata.BLUEWALLET_MULTISIG_FILE.replace("Format: P2WSH", "Format: P2TR")
+    assert bad != tdata.BLUEWALLET_MULTISIG_FILE
     ctx, home, sign_message = _sign_home(
         mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER], True
     )
@@ -2455,37 +2475,38 @@ def test_scan_unknown_data_back(mocker, m5stickv, tdata):
     view_contents.assert_not_called()
 
 
-def test_scan_unknown_data_opens_datum_tool(mocker, m5stickv, tdata):
+@pytest.mark.parametrize(
+    "sd, filename, content, contents, title",
+    [
+        (False, "", b"\xffkef", b"\xffkef", "QR Contents"),
+        # SD text loses its trailing newline, as in Tools > Datum Tool
+        (True, "dir/c.txt", b"0a1b\n", "0a1b", "c.txt"),
+    ],
+)
+def test_scan_unknown_data_opens_datum_tool(
+    mocker, m5stickv, tdata, sd, filename, content, contents, title
+):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.pages.datum_tool import DatumTool
     from krux.qr import FORMAT_NONE
 
+    load_from_sd = [BUTTON_PAGE, BUTTON_ENTER] if sd else []
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, load_from_sd + [BUTTON_PAGE, BUTTON_ENTER], sd
+    )
+    if sd:
+        _patch_sd(mocker, filename, content)
+    else:
+        _patch_camera(mocker, content, FORMAT_NONE)
     view_contents = mocker.patch.object(
         DatumTool, "view_contents", autospec=True, return_value=0
     )
-    datum_tool = [BUTTON_PAGE, BUTTON_ENTER]
-    for btn_seq, sd, filename, content, contents, title in (
-        (datum_tool, False, "", b"\xffkef", b"\xffkef", "QR Contents"),
-        # SD text loses its trailing newline, as in Tools > Datum Tool
-        (
-            [BUTTON_PAGE, BUTTON_ENTER] + datum_tool,
-            True,
-            "dir/c.txt",
-            b"0a1b\n",
-            "0a1b",
-            "c.txt",
-        ),
-    ):
-        ctx, home, sign_message, _, _ = _scan_home(mocker, tdata, btn_seq, sd)
-        if sd:
-            _patch_sd(mocker, filename, content)
-        else:
-            _patch_camera(mocker, content, FORMAT_NONE)
 
-        assert home.scan() == 0
-        page = view_contents.call_args[0][0]
-        assert (page.contents, page.title) == (contents, title)
-        sign_message.assert_not_called()
+    assert home.scan() == 0
+    view_contents.assert_called_once()
+    page = view_contents.call_args[0][0]
+    assert (page.contents, page.title) == (contents, title)
+    sign_message.assert_not_called()
 
 
 def test_scan_signmessage_request_skips_menu(mocker, m5stickv, tdata):
@@ -2534,3 +2555,24 @@ def test_scan_seed_qr_is_refused(mocker, m5stickv, tdata):
 
     home.scan()
     sign_message.assert_called_once_with(compact, FORMAT_NONE, "h.bin")
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        ("1" * 97, False),  # longer than any SeedQR
+        ("\U0001f600" * 16, False),  # neither latin-1 nor shift-jis
+        ("\u3042" * 16, True),  # shift-jis, 32 bytes of non-text
+        # size alone decides CompactSeedQR: non-ASCII text of 16 or 32
+        # bytes is refused too, it has no checksum to tell them apart
+        ("caf\xe9 caf\xe9 caf\xe9 x", True),  # 16 chars
+        ("a" * 48, False),  # not digits
+        ("9" * 48, False),  # 9999 is past the 2048 word wordlist
+        ("1" * 48, False),  # digits, but a bad checksum
+        ("1" * 50, False),  # not a SeedQR size
+    ],
+)
+def test_is_seed_qr(m5stickv, data, expected):
+    from krux.pages.home_pages.home import _is_seed_qr
+
+    assert _is_seed_qr(data) == expected
