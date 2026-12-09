@@ -309,6 +309,21 @@ def detect_encodings(str_data, verify=True):
     return encodings
 
 
+def view_datum(ctx, contents, title, strip_newline=False):
+    """Opens contents in the Datum Tool, as str when they are text. Files
+    drop their trailing newline so encodings like hex are still detected"""
+    if isinstance(contents, bytes):
+        try:
+            contents = contents.decode()
+        except:
+            pass
+    if strip_newline and contents[-1:] == "\n":
+        contents = contents[:-1]
+    page = DatumTool(ctx)
+    page.contents, page.title = contents, title
+    return page.view_contents()
+
+
 class DatumToolMenu(Page):
     """Krux Datum Tool Menu"""
 
@@ -341,15 +356,7 @@ class DatumToolMenu(Page):
             title += ", UR:" + contents.type
             contents = urobj_to_data(contents)
 
-        if isinstance(contents, bytes):
-            try:
-                contents = contents.decode()
-            except:
-                pass
-
-        page = DatumTool(self.ctx)
-        page.contents, page.title = contents, title
-        return page.view_contents()
+        return view_datum(self.ctx, contents, title)
 
     def text_entry(self):
         """Handler for the 'Text Entry' menu item"""
@@ -394,19 +401,10 @@ class DatumToolMenu(Page):
         self.ctx.display.clear()
         self.ctx.display.draw_centered_text(t("Processing…"))
 
-        # utils.load_file() always returns binary
-        try:
-            contents = contents.decode()
-            if contents[-1:] == "\n":
-                contents = contents[:-1]
-        except:
-            pass
-
-        page = DatumTool(self.ctx)
-        page.contents = contents
         # pylint: disable=C0207
-        page.title = filename.split("/")[-1]
-        return page.view_contents()
+        return view_datum(
+            self.ctx, contents, filename.split("/")[-1], strip_newline=True
+        )
 
 
 class DatumTool(Page):

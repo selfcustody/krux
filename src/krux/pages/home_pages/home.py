@@ -410,17 +410,10 @@ class Home(Page):
 
             return SignMessage(self.ctx).sign_message(data, qr_format, filename)
         if index == 1:
-            from krux.pages.datum_tool import DatumTool
+            from krux.pages.datum_tool import view_datum
 
-            contents = _decode_text(data)
-            if contents is None:
-                contents = data
-            elif filename and contents[-1:] == "\n":
-                contents = contents[:-1]
-            page = DatumTool(self.ctx)
-            page.contents = contents
-            page.title = filename.split("/")[-1] if filename else "QR Contents"
-            return page.view_contents()
+            title = filename.split("/")[-1] if filename else "QR Contents"
+            return view_datum(self.ctx, data, title, strip_newline=bool(filename))
         return MENU_CONTINUE
 
     def _scan_descriptor(self, wallet_data, qr_format, persisted):
