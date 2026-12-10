@@ -12,6 +12,39 @@ def test_get_vbytes_p2sh_p2wsh(m5stickv):
     # 11 + 2 * 139.25 + P2WSH output 43 = 332.5
     assert SatsVB.get_vbytes(policy, {P2WSH: 1}, 2, 1) == 333
 
+    # Other shapes, with the same witness as the native vectors below
+    for m, n, vbytes in (
+        (2, 2, 316),  # witness 219 WU, 315.5 vB
+        (3, 5, 403),  # witness 394 WU, 403 vB
+        (4, 7, 474),  # witness 535 WU, 473.5 vB
+        (3, 8, 455),  # witness 498 WU, 455 vB
+    ):
+        policy = {"type": P2SH_P2WSH, "m": m, "n": n}
+        assert SatsVB.get_vbytes(policy, {P2WSH: 1}, 2, 1) == vbytes
+
+
+def test_get_vbytes_p2wsh(m5stickv):
+    from krux.sats_vb import SatsVB
+    from krux.key import P2WSH
+
+    # Each case spends 2 inputs, both m-of-n native P2WSH, to 1 P2WSH output:
+    # script: OP_m + n * (push 1 + pubkey 33) + OP_n + OP_CHECKMULTISIG = 3 + 34n
+    # witness: dummy 1 + m * (length 1 + signature 72) + script length + script,
+    # in WU. The script length takes 1 byte, or 3 from 253 bytes on
+    # input: txid 32 + vout 4 + scriptSig length 1 + sequence 4 + witness / 4 vB
+    # overhead: 4 + 1 + 1 + 4 + marker/flag 0.5 + 2 * 0.25 item counts = 11
+    # total: 11 + 2 * input + P2WSH output 43 vB (with a round up)
+    cases = [
+        (2, 3, 263),  # witness 253 WU, 262.5 vB
+        (2, 2, 246),  # witness 219 WU, 245.5 vB
+        (3, 5, 333),  # witness 394 WU, 333 vB
+        (4, 7, 404),  # witness 535 WU, 403.5 vB
+        (3, 8, 385),  # script 275 bytes, length 3, witness 498 WU, 385 vB
+    ]
+    for m, n, vbytes in cases:
+        policy = {"type": P2WSH, "m": m, "n": n}
+        assert SatsVB.get_vbytes(policy, {P2WSH: 1}, 2, 1) == vbytes
+
 
 def test_get_size_of_script_length_element(m5stickv):
     from krux.sats_vb import SatsVB
