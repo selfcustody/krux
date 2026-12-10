@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch
 from tests.pages import create_ctx
+from tests.pages.home_pages.test_home import tdata
 
 SEEDS_JSON = """{
     "ecbID": {
@@ -130,6 +131,67 @@ def test_load_descriptor_adresses(m5stickv, mocker):
     tool = Tools(ctx)
     tool.descriptor_addresses()
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+@pytest.mark.parametrize(
+    "name, pages",
+    [
+        ("SPECTER_SINGLESIG_WALLET_DATA", 0),
+        ("SPECTER_MULTISIG_WALLET_DATA", 0),
+        ("SPECTER_MINISCRIPT_SINGLE_INHERITANCE_WALLET_DATA", 0),
+        ("SPECTER_MINISCRIPT_EXPANDING_MULTISIG_WALLET_DATA", 1),
+        ("SPECTER_MINISCRIPT_3_KEY_JOINT_CUSTODY_WALLET_DATA", 4),
+    ],
+)
+def test_load_descriptor_addresses_with_loaded_wallet(
+    m5stickv, mocker, tdata, name, pages
+):
+    from krux.pages.tools import Tools
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.qr import FORMAT_NONE
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+
+    descriptor = getattr(tdata, name)
+
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # Confirm intro
+        BUTTON_ENTER,  # Load from camera
+        *[BUTTON_ENTER] * pages,  # Extra descriptor pages
+        BUTTON_ENTER,  # Load?
+        BUTTON_PAGE_PREV,  # Go to Back
+        BUTTON_ENTER,  # Leave addresses menu
+    ]
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (descriptor, FORMAT_NONE)
+    )
+    tool = Tools(ctx)
+
+    assert tool.descriptor_addresses() == MENU_CONTINUE
+    assert ctx.wallet.is_loaded()
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+def test_load_datum_tool(m5stickv, mocker):
+    import sys
+    from krux.pages.tools import Tools
+    from krux.pages import MENU_CONTINUE
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+
+    BTN_SEQUENCE = [
+        BUTTON_PAGE_PREV,  # Go to Back
+        BUTTON_ENTER,  # Leave Datum Tool
+    ]
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    result = Tools(ctx).datum_tool()
+
+    assert result == MENU_CONTINUE
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert "krux.pages.datum_tool" not in sys.modules
+    assert not hasattr(sys.modules["krux.pages"], "datum_tool")
 
 
 def test_load_flash_tools(m5stickv, mocker):
