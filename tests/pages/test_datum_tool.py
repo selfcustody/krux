@@ -738,8 +738,12 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
     cases = (
         tdata.TEST_12_WORD_MNEMONIC,
         tdata.TEST_24_WORD_MNEMONIC,
+        " ".join(tdata.TEST_12_WORD_MNEMONIC.split()[:11]),
+        " ".join(tdata.TEST_24_WORD_MNEMONIC.split()[:23]),
         standard_seedqr(tdata.TEST_12_WORD_MNEMONIC),
         standard_seedqr(tdata.TEST_24_WORD_MNEMONIC),
+        standard_seedqr(" ".join(tdata.TEST_12_WORD_MNEMONIC.split()[:11])),
+        standard_seedqr(" ".join(tdata.TEST_24_WORD_MNEMONIC.split()[:23])),
     )
     for secret in cases:
         for contents in (secret, secret.encode()):
@@ -750,11 +754,15 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
             assert "Save to SD card" not in options(page)
 
     # other text as bytes is not
-    page = DatumTool(create_ctx(mocker, []))
-    page.contents = " ".join(words.split()[:11]).encode()
-    page._analyze_contents()
-    assert page.sensitive == False
-    assert "Save to SD card" in options(page)
+    for other in (
+        " ".join(words.split()[:10]),
+        standard_seedqr(" ".join(words.split()[:10])),
+    ):
+        page = DatumTool(create_ctx(mocker, []))
+        page.contents = other.encode()
+        page._analyze_contents()
+        assert page.sensitive == False
+        assert "Save to SD card" in options(page)
 
     # nor is other text of SeedQR length that mixes digits and letters
     page = DatumTool(create_ctx(mocker, []))
@@ -788,6 +796,26 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
     assert page.contents == words.encode()
     assert page.sensitive == True
     assert "Save to SD card" not in options(page)
+
+
+def test_datumtool_compact_seedqr_is_secret(m5stickv, mocker, tdata):
+    from embit import bip39
+    from krux.pages.datum_tool import DatumTool, convert_encoding
+
+    for mnemonic in (tdata.TEST_12_WORD_MNEMONIC, tdata.TEST_24_WORD_MNEMONIC):
+        compact = bip39.mnemonic_to_bytes(mnemonic)
+        page = DatumTool(create_ctx(mocker, []))
+        page.contents = compact
+        page._analyze_contents()
+        assert page.sensitive == True
+
+        for conversion in ("hex", 64, 43, 32):
+            page.contents = convert_encoding(compact, conversion)
+            page._analyze_contents()
+            assert page.sensitive == True
+            assert "Save to SD card" not in [
+                label for label, _ in page._build_options_menu()
+            ]
 
 
 def test_datumtool__show_contents(m5stickv, mocker):

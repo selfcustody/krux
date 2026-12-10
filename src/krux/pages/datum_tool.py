@@ -182,13 +182,15 @@ def base32_encodes_back(text):
 def maybe_mnemonic_text(text):
     """Does this text look like a mnemonic, as words or as SeedQR digits"""
 
-    # does it look like a 12 or 24 word mnemonic / Mnemonic QR?
-    if len(text[:256].split()) in (12, 24):
+    # does it look like a 12 or 24 word mnemonic / Mnemonic QR? One word
+    # short is as secret, since few final words complete it
+    if len(text[:256].split()) in (11, 12, 23, 24):
         return True
 
-    # does it look like a 12 or 24 word decimal mnemonic / StandardSeedQR?
+    # does it look like a 12 or 24 word decimal mnemonic / StandardSeedQR,
+    # or one word short?
     return (
-        len(text) in (12 * 4, 24 * 4)
+        len(text) in (11 * 4, 12 * 4, 23 * 4, 24 * 4)
         and len(set((x in "0123456789" for x in text))) == 1
     )
 
