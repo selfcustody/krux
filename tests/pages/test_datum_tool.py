@@ -738,6 +738,8 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
     cases = (
         tdata.TEST_12_WORD_MNEMONIC,
         tdata.TEST_24_WORD_MNEMONIC,
+        " ".join(tdata.TEST_12_WORD_MNEMONIC.split()[:11]),
+        " ".join(tdata.TEST_24_WORD_MNEMONIC.split()[:23]),
         standard_seedqr(tdata.TEST_12_WORD_MNEMONIC),
         standard_seedqr(tdata.TEST_24_WORD_MNEMONIC),
     )
@@ -751,7 +753,7 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
 
     # other text as bytes is not
     page = DatumTool(create_ctx(mocker, []))
-    page.contents = " ".join(words.split()[:11]).encode()
+    page.contents = " ".join(words.split()[:10]).encode()
     page._analyze_contents()
     assert page.sensitive == False
     assert "Save to SD card" in options(page)
