@@ -229,13 +229,22 @@ if args.device == devices.PC:
     from kruxsim.mocks.board import BOARD_CONFIG
     BOARD_CONFIG["type"] = "amigo"
 
+shutting_down = threading.Event()
+
+
+def krux_thread_excepthook(hook_args):
+    if shutting_down.is_set() and hook_args.thread is t:
+        return
+    threading.__excepthook__(hook_args)
+
+
+threading.excepthook = krux_thread_excepthook
+
 t.start()
 
 
 def shutdown():
-    if t.is_alive():
-        t.alive = False
-
+    shutting_down.set()
     pg.quit()
     sys.exit()
 
