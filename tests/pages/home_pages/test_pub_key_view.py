@@ -972,3 +972,20 @@ def test_public_key_save_qr_codes_pbm_43(
 
         mock_save_file.assert_has_calls(sd_card_save_calls, any_order=True)
         assert ctx.input.wait_for_button.call_count == len(case[1])
+
+
+def test_pub_key_text_hides_save_without_sd(mocker, m5stickv, tdata):
+    from krux.pages.home_pages import pub_key_view
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER
+    from tests.pages import capture_menus, menu_labels
+
+    ctx = create_ctx(mocker, [BUTTON_ENTER], Wallet(tdata.SINGLESIG_12_WORD_KEY))
+    view = pub_key_view.PubkeyView(ctx)
+    mocker.patch.object(view, "has_sd_card", return_value=False)
+    # Menu swallows errors from callbacks, so record only and run out of buttons
+    menus = capture_menus(mocker, pub_key_view, stop_at=0)
+
+    with pytest.raises(StopIteration):
+        view.public_key()
+    assert "Save to SD card" not in menu_labels(menus[1])  # only Back is left

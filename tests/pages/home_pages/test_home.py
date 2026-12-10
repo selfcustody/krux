@@ -1,6 +1,6 @@
 import pytest
 from tests.shared_mocks import MockPrinter
-from tests.pages import create_ctx, assert_not_flashed
+from tests.pages import create_ctx, assert_not_flashed, flashed
 from tests.test_psbt import tdata as psbt_tdata
 
 
@@ -153,6 +153,22 @@ def tdata(mocker):
     # Use the command below on linux to see the binary PSBT as BASE64
     # base64 binary.psbt | tr -d '\n\r'
 
+    BLUEWALLET_MULTISIG_FILE = """# BlueWallet Multisig setup file
+Name: BlueWallet Multisig Wallet
+Policy: 2 of 3
+Derivation: m/48'/0'/0'/2'
+Format: P2WSH
+
+55f8fc5d:
+xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+3e15470d:
+xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
+
+d3a80c8b:
+xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
+"""
+
     return namedtuple(
         "TestData",
         [
@@ -209,6 +225,7 @@ def tdata(mocker):
             "P2WSH_PSBT_B64",
             "SIGNED_P2WSH_PSBT_B64",
             "P2WPKH_HIGH_FEE_PSBT",
+            "BLUEWALLET_MULTISIG_FILE",
         ],
     )(
         TEST_12_WORD_MNEMONIC,
@@ -264,6 +281,7 @@ def tdata(mocker):
         P2WSH_PSBT_B64,
         SIGNED_P2WSH_PSBT_B64,
         P2WPKH_HIGH_FEE_PSBT,
+        BLUEWALLET_MULTISIG_FILE,
     )
 
 
@@ -589,8 +607,6 @@ def test_load_address_view(mocker, amigo, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV, BUTTON_PAGE
 
     BTN_SEQUENCE = [
-        BUTTON_PAGE,  # Go to List addr
-        BUTTON_ENTER,  # Enter list addr
         BUTTON_ENTER,  # List receive addr
         BUTTON_ENTER,  # See first receive addr in QR
         BUTTON_ENTER,  # Exit QR display - will go to QR viewer menu options
@@ -599,10 +615,7 @@ def test_load_address_view(mocker, amigo, tdata):
         BUTTON_PAGE_PREV,  # Go to Back list addr
         BUTTON_ENTER,  # Exit list Addr menu
         BUTTON_PAGE,  # Go to change
-        BUTTON_PAGE,  # Go to Back
-        BUTTON_ENTER,  # Exit menu
-        BUTTON_PAGE,  # Go to export
-        BUTTON_PAGE,  # Go to Back
+        BUTTON_PAGE,  # Go to Back (export hidden without SD card)
         BUTTON_ENTER,  # Exit
     ]
 
@@ -622,111 +635,6 @@ def test_load_address_view(mocker, amigo, tdata):
     home.addresses_menu()
 
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
-
-
-def test_sign_menu(mocker, amigo, tdata):
-    from krux.pages.home_pages.home import Home
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
-
-    BTN_SEQUENCE = [
-        BUTTON_PAGE_PREV,  # Go to Back
-        BUTTON_ENTER,  # Exit
-    ]
-
-    ctx = create_ctx(mocker, BTN_SEQUENCE)
-    home = Home(ctx)
-    home.sign()
-
-    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
-
-
-def test_load_sign_message_menu(mocker, amigo):
-    from krux.pages.home_pages.home import Home
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
-
-    BTN_SEQUENCE = [
-        BUTTON_PAGE_PREV,  # Go to Back
-        BUTTON_ENTER,  # Exit
-    ]
-
-    ctx = create_ctx(mocker, BTN_SEQUENCE)
-    home = Home(ctx)
-    home.sign_message()
-
-    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
-
-    # "Back" is not a failure - it must not flash an error
-    assert_not_flashed(ctx, "Failed to load")
-
-
-def test_load_sign_psbt_menu(mocker, amigo, tdata):
-    from krux.pages.home_pages.home import Home
-    from krux.wallet import Wallet
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
-
-    BTN_SEQUENCE = [
-        BUTTON_PAGE_PREV,  # Go to Back
-        BUTTON_ENTER,  # Leave
-    ]
-
-    wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
-    ctx = create_ctx(mocker, BTN_SEQUENCE, wallet)
-    home = Home(ctx)
-    for _method in [
-        "_pre_load_psbt_warn",
-        "load_psbt",
-        "_post_load_psbt_warn",
-        "_fees_psbt_warn",
-        "_display_transaction_for_review",
-        "_sign_menu",
-    ]:
-        mocker.spy(home, _method)
-
-    home.sign_psbt()
-
-    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
-
-    # "Back" is not a failure - it must not flash an error
-    assert_not_flashed(ctx, "Failed to load")
-
-    # assert that some methods where called, but not all
-    for _method in [
-        ("_pre_load_psbt_warn", "assert_called_once"),
-        ("load_psbt", "assert_called_once"),
-        ("_post_load_psbt_warn", "assert_not_called"),
-        ("_fees_psbt_warn", "assert_not_called"),
-        ("_display_transaction_for_review", "assert_not_called"),
-        ("_sign_menu", "assert_not_called"),
-    ]:
-        home_method = getattr(home, _method[0])
-        getattr(home_method, _method[1])()
-
-
-def test_load_sign_psbt_sd_back_is_silent(mocker, amigo, tdata):
-    from krux.pages.home_pages.home import Home
-    from krux.pages import MENU_CONTINUE
-    from krux.wallet import Wallet
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE
-
-    BTN_SEQUENCE = [
-        BUTTON_PAGE,  # Go to "Load from SD card"
-        BUTTON_ENTER,  # Select "Load from SD card"
-    ]
-
-    wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
-    ctx = create_ctx(mocker, BTN_SEQUENCE, wallet)
-    home = Home(ctx)
-    mocker.patch.object(home, "has_sd_card", new=lambda: True)
-    mock_utils = mocker.patch("krux.pages.utils.Utils")
-    # user backed out of the SD file browser
-    mock_utils.return_value.load_file.return_value = ("", None)
-
-    assert home.sign_psbt() == MENU_CONTINUE
-
-    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
-
-    # "Back" is not a failure - it must not flash an error
-    assert_not_flashed(ctx, "Failed to load")
 
 
 def DISABLEDtest_sign_psbt_fails_on_decrypt_kef_key_error(mocker, m5stickv, tdata):
@@ -760,7 +668,7 @@ def DISABLEDtest_sign_psbt_fails_on_decrypt_kef_key_error(mocker, m5stickv, tdat
     wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
     ctx = create_ctx(mocker, btn_seq, wallet)
     home_ui = Home(ctx)
-    assert home_ui.sign_psbt() == MENU_CONTINUE
+    assert home_ui.scan() == MENU_CONTINUE
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     ctx.display.flash_text.assert_called_with(
         "Failed to decrypt", 248, 2000, highlight_prefix=""
@@ -778,6 +686,7 @@ def test_sign_psbt(mocker, m5stickv, tdata):
         B64_FILE_EXTENSION,
         SIGNED_FILE_SUFFIX,
     )
+    from krux.psbt import PSBTSigner
     from tests.shared_mocks import MockFile, mock_open
 
     cases = [
@@ -952,12 +861,15 @@ def test_sign_psbt(mocker, m5stickv, tdata):
             # Case 8
             tdata.MULTISIG_SIGNING_KEY,
             None,
-            None,
-            None,
+            tdata.P2WSH_PSBT_B64,
+            FORMAT_PMOFN,
             False,
             None,
             None,
-            [BUTTON_PAGE],  # Wallet not loaded, proceed?
+            [
+                BUTTON_ENTER,  # Load from QR code
+                BUTTON_PAGE,  # Wallet not loaded, proceed? No
+            ],
             None,
         ),
         # Multisig, not loaded, pmofn, sign, No print prompt
@@ -1074,9 +986,9 @@ def test_sign_psbt(mocker, m5stickv, tdata):
             None,
             None,
             [
-                BUTTON_ENTER,  # Wallet not loaded, proceed?
                 BUTTON_PAGE,  # Move to "Load from SD card"
                 BUTTON_ENTER,  # Load from SD card
+                BUTTON_ENTER,  # Wallet not loaded, proceed?
                 BUTTON_ENTER,  # Path mismatch ACK
                 BUTTON_ENTER,  # PSBT Policy ACK
                 BUTTON_ENTER,  # Unverified input amounts ACK
@@ -1146,6 +1058,7 @@ def test_sign_psbt(mocker, m5stickv, tdata):
         return_value=["somefile", "otherfile"],
     )
 
+    psbt_signer_init = mocker.spy(PSBTSigner, "__init__")
     num = 0
     for case in cases:
         print("test_sign_psbt", num)
@@ -1195,9 +1108,12 @@ def test_sign_psbt(mocker, m5stickv, tdata):
                     "krux.pages.file_operations.SaveFile.set_filename",
                     return_value=SIGNED_PSBT_FILE_NAME,
                 )
-        home.sign_psbt()
+        signers_before = psbt_signer_init.call_count
+        home.scan()
 
         assert ctx.input.wait_for_button.call_count == len(case[7])
+        if num == 8:  # declined the warning after the scan: never parsed
+            assert psbt_signer_init.call_count == signers_before
 
         loaded_via_sd = (
             len(case[7]) > 1
@@ -1212,7 +1128,6 @@ def test_sign_psbt(mocker, m5stickv, tdata):
 
         if case[8] is not None:  # if signed from/to SD card
             mock_utils.return_value.load_file.assert_called_once_with(
-                [PSBT_FILE_EXTENSION, B64_FILE_EXTENSION],
                 prompt=False,
                 only_get_filename=True,
             )
@@ -1263,9 +1178,9 @@ def test_psbt_warnings(mocker, m5stickv, tdata):
     wallet = Wallet(tdata.MULTISIG_SIGNING_KEY)
 
     btn_seq = [
-        BUTTON_ENTER,  # Wallet not loaded, proceed?
         BUTTON_PAGE,  # Move to "Load from SD card"
         BUTTON_ENTER,  # Load from SD card
+        BUTTON_ENTER,  # Wallet not loaded, proceed?
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_ENTER,  # PSBT Policy ACK
         BUTTON_ENTER,  # Unverified input amounts ACK
@@ -1308,7 +1223,7 @@ def test_psbt_warnings(mocker, m5stickv, tdata):
     # Wallet is multisig
     assert ctx.wallet.is_multisig() == wallet.is_multisig() == True
 
-    home.sign_psbt()
+    home.scan()
 
     # all inputs were used/consumed
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
@@ -1347,7 +1262,6 @@ def test_psbt_warnings(mocker, m5stickv, tdata):
 
     # signed from/to SD card
     mock_utils.return_value.load_file.assert_called_once_with(
-        [PSBT_FILE_EXTENSION, B64_FILE_EXTENSION],
         prompt=False,
         only_get_filename=True,
     )
@@ -1388,9 +1302,9 @@ def test_psbt_warnings_taproot_miniscript(mocker, m5stickv, psbt_tdata):
     )
 
     btn_seq = [
-        BUTTON_ENTER,  # Wallet not loaded, proceed?
         BUTTON_PAGE,  # Move to "Load from SD card"
         BUTTON_ENTER,  # Load from SD card
+        BUTTON_ENTER,  # Wallet not loaded, proceed?
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_ENTER,  # PSBT Policy ACK
         BUTTON_ENTER,  # PSBT resume
@@ -1431,7 +1345,7 @@ def test_psbt_warnings_taproot_miniscript(mocker, m5stickv, psbt_tdata):
     # Wallet is multisig
     assert ctx.wallet.is_miniscript() == wallet.is_miniscript() == True
 
-    home.sign_psbt()
+    home.scan()
 
     # all inputs were used/consumed
     print(ctx.input.wait_for_button.call_count, len(btn_seq))
@@ -1471,7 +1385,6 @@ def test_psbt_warnings_taproot_miniscript(mocker, m5stickv, psbt_tdata):
 
     # signed from/to SD card
     mock_utils.return_value.load_file.assert_called_once_with(
-        [PSBT_FILE_EXTENSION, B64_FILE_EXTENSION],
         prompt=False,
         only_get_filename=True,
     )
@@ -1494,7 +1407,6 @@ def test_sign_wrong_key(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # PSBT resume
         BUTTON_ENTER,  # output 1
         BUTTON_ENTER,  # output 2
@@ -1519,7 +1431,7 @@ def test_sign_wrong_key(mocker, m5stickv, tdata):
 
     # Wrong key, will raise error "cannot sign"
     with pytest.raises(ValueError):
-        home.sign_psbt()
+        home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -1536,7 +1448,6 @@ def test_sign_review_3_times(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # PSBT resume
         BUTTON_ENTER,  # output 1
         BUTTON_ENTER,  # output 2
@@ -1569,7 +1480,7 @@ def test_sign_review_3_times(mocker, m5stickv, tdata):
 
     # Wrong key, will raise error "cannot sign"
     with pytest.raises(ValueError):
-        home.sign_psbt()
+        home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -1586,7 +1497,6 @@ def test_sign_cancel_zeroes_fingerprint(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_PAGE,  # Cancel fingerprint missing
     ]
     wallet = Wallet(tdata.SINGLESIG_SIGNING_KEY)
@@ -1605,7 +1515,7 @@ def test_sign_cancel_zeroes_fingerprint(mocker, m5stickv, tdata):
     )
     mocker.spy(home, "display_qr_codes")
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
 
@@ -1623,7 +1533,6 @@ def test_sign_zeroes_fingerprint(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # Confirm fingerprint missing
         BUTTON_ENTER,  # PSBT resume
         BUTTON_ENTER,  # output 1
@@ -1649,7 +1558,7 @@ def test_sign_zeroes_fingerprint(mocker, m5stickv, tdata):
     )
     mocker.spy(home, "display_qr_codes")
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
 
@@ -1717,14 +1626,13 @@ def test_sign_p2tr_zeroes_fingerprint(mocker, m5stickv, tdata):
         return_value=SIGNED_PSBT_FILE_NAME,
     )
 
-    home.sign_psbt()
+    home.scan()
 
     # all inputs were used/consumed
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
 
     # signed from/to SD card
     mock_utils.return_value.load_file.assert_called_once_with(
-        [PSBT_FILE_EXTENSION, B64_FILE_EXTENSION],
         prompt=False,
         only_get_filename=True,
     )
@@ -1750,7 +1658,6 @@ def test_cancel_sign_high_fee(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_PAGE,  # High fees EXIT
     ]
@@ -1769,7 +1676,7 @@ def test_cancel_sign_high_fee(mocker, m5stickv, tdata):
         new=lambda data, qr_format, title=None: ctx.input.wait_for_button(),
     )
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -1797,7 +1704,6 @@ def test_sign_high_fee(mocker, m5stickv, tdata):
     from krux.pages.qr_capture import QRCodeCapture
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_ENTER,  # High fees ACK
         BUTTON_ENTER,  # PSBT resume
@@ -1822,7 +1728,7 @@ def test_sign_high_fee(mocker, m5stickv, tdata):
         new=lambda data, qr_format, title=None: ctx.input.wait_for_button(),
     )
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -1852,7 +1758,6 @@ def test_sign_self(mocker, m5stickv, tdata):
     psbt_action_key = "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"
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_ENTER,  # High fees ACK
         BUTTON_ENTER,  # PSBT resume
@@ -1877,7 +1782,7 @@ def test_sign_self(mocker, m5stickv, tdata):
         new=lambda data, qr_format, title=None: ctx.input.wait_for_button(),
     )
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -1907,7 +1812,6 @@ def test_sign_spent_and_self(mocker, m5stickv, tdata):
     psbt_action_key = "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"
 
     btn_seq = [
-        BUTTON_ENTER,  # Load from QR code
         BUTTON_ENTER,  # Path mismatch ACK
         BUTTON_ENTER,  # High fees ACK
         BUTTON_ENTER,  # PSBT resume
@@ -1933,7 +1837,7 @@ def test_sign_spent_and_self(mocker, m5stickv, tdata):
         new=lambda data, qr_format, title=None: ctx.input.wait_for_button(),
     )
 
-    home.sign_psbt()
+    home.scan()
 
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
     qr_capturer.assert_called_once()
@@ -2021,23 +1925,655 @@ def test_distant_index_warning(mocker, m5stickv):
     assert ctx.display.draw_centered_text.call_count == 0
 
 
-def test_load_sign_psbt_camera_back_is_silent(mocker, amigo, tdata):
+def test_is_psbt_data_accepts_psbts(mocker, m5stickv, tdata):
+    import base43
+    from uUR import UR, Types
+    from krux.baseconv import base_encode
+    from krux.pages.home_pages.home import _is_psbt_data
+
+    raw = tdata.P2WPKH_PSBT
+    assert _is_psbt_data(raw)  # raw / BBQr P
+    assert _is_psbt_data(tdata.P2WPKH_PSBT_B64)  # base64 str
+    assert _is_psbt_data(tdata.P2WPKH_PSBT_B64.encode())  # base64 bytes
+    assert _is_psbt_data(base_encode(raw, 58))  # base58
+    assert _is_psbt_data(base43.encode(raw))  # base43 (Electrum)
+    assert _is_psbt_data(UR("crypto-psbt", Types.psbt_to_cbor(raw)))
+    assert _is_psbt_data(UR("psbt", Types.psbt_to_cbor(raw)))
+
+
+def test_is_psbt_data_rejects_messages(mocker, m5stickv):
+    from uUR import UR
+    from krux.pages.home_pages.home import _is_psbt_data
+
+    for msg in [
+        "hello world",
+        b"hello world",
+        "HELLO",  # valid base43, decodes to non-PSBT bytes
+        "1af9487b14714080ce5556b4455fd06c4e0a5f719d8c0ea2b5a884e5ebfc6de7",
+        # hex hash with no 0: valid base58, decodes to non-PSBT bytes
+        "1af9487b14714181ce5556b4455fd16c4e1a5f719d8c1ea2b5a884e5ebfc6de7",
+        b"\x1a\xf9" * 16,
+        "signmessage m/84h/1h/0h/0/0 ascii:hello",
+        "",
+    ]:
+        assert not _is_psbt_data(msg), msg
+    assert not _is_psbt_data(UR("crypto-output", b"\xa0"))
+    assert not _is_psbt_data(UR("bytes", b"\xff"))  # not valid CBOR
+
+
+def test_is_psbt_file(mocker, m5stickv, tdata):
+    from unittest.mock import mock_open
+    from krux.pages.home_pages.home import _is_psbt_file
+
+    assert _is_psbt_file("tx.psbt")
+    assert _is_psbt_file("TX.PSBT.TXT")
+    mocker.patch("builtins.open", mock_open(read_data=tdata.P2WPKH_PSBT))
+    assert _is_psbt_file("tx.bin")
+    mocker.patch("builtins.open", mock_open(read_data=tdata.P2WPKH_PSBT_B64.encode()))
+    assert _is_psbt_file("tx.txt")  # base64 PSBT in a plain .txt
+    mocker.patch("builtins.open", mock_open(read_data=b"hello world"))
+    assert not _is_psbt_file("note.txt")  # .txt alone must not force PSBT
+    mocker.patch("builtins.open", side_effect=OSError)
+    assert not _is_psbt_file("gone.txt")
+
+
+def _sign_home(mocker, tdata, btn_seq, sd, key=None):
     from krux.pages.home_pages.home import Home
-    from krux.pages import MENU_CONTINUE
-    from krux.pages.qr_capture import QRCodeCapture
     from krux.wallet import Wallet
+
+    wallet = Wallet(key or tdata.SINGLESIG_SIGNING_KEY)
+    ctx = create_ctx(mocker, btn_seq, wallet)
+    home = Home(ctx)
+    mocker.patch.object(home, "has_sd_card", return_value=sd)
+    sign_message = mocker.patch(
+        "krux.pages.home_pages.sign_message_ui.SignMessage.sign_message",
+        return_value=0,
+    )
+    return ctx, home, sign_message
+
+
+def _patch_camera(mocker, data, qr_format):
+    from krux.pages.qr_capture import QRCodeCapture
+
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (data, qr_format)
+    )
+
+
+def _scan_home(mocker, tdata, btn_seq=None, sd=False):
+    ctx, home, sign_message = _sign_home(mocker, tdata, btn_seq or [], sd)
+    mocker.patch.object(home, "sign_psbt", return_value=0)
+    load_wallet = mocker.patch(
+        "krux.pages.home_pages.wallet_descriptor.WalletDescriptor.load_wallet",
+        return_value=0,
+    )
+    verify_address = mocker.patch(
+        "krux.pages.home_pages.addresses.Addresses.verify_address", return_value=0
+    )
+    return ctx, home, sign_message, load_wallet, verify_address
+
+
+def _patch_sd(mocker, filename, content=b""):
+    """Patches the SD file browser to pick filename, which holds content"""
+    from unittest.mock import mock_open
+
+    mocker.patch("os.listdir", return_value=[])
+    mocker.patch("builtins.open", mock_open(read_data=content))
+    return mocker.patch(
+        "krux.pages.utils.Utils.load_file", return_value=(filename, None)
+    )
+
+
+def test_scan_dispatches_psbt_from_camera(mocker, m5stickv, tdata):
+    from krux.qr import FORMAT_PMOFN
+
+    ctx, home, sign_message, _, _ = _scan_home(mocker, tdata)
+    _patch_camera(mocker, tdata.P2WPKH_PSBT_B64, FORMAT_PMOFN)
+
+    assert home.scan() == 0
+    home.sign_psbt.assert_called_once_with(tdata.P2WPKH_PSBT_B64, FORMAT_PMOFN, "")
+    sign_message.assert_not_called()
+
+
+def test_scan_dispatches_message_from_camera(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
 
-    BTN_SEQUENCE = [BUTTON_ENTER]  # Select "Load from camera"
+    ctx, home, sign_message, _, _ = _scan_home(mocker, tdata, [BUTTON_ENTER])
+    _patch_camera(mocker, "hello world", FORMAT_NONE)
 
-    wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
-    ctx = create_ctx(mocker, BTN_SEQUENCE, wallet)
-    # user left the QR scanner without scanning anything
-    mocker.patch.object(QRCodeCapture, "qr_capture_loop", new=lambda self: (None, None))
+    home.scan()
+    sign_message.assert_called_once_with("hello world", FORMAT_NONE, "")
+    home.sign_psbt.assert_not_called()
 
-    assert Home(ctx).sign_psbt() == MENU_CONTINUE
 
-    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+def test_scan_rejects_unknown_ur(mocker, m5stickv, tdata):
+    from uUR import UR
+    from krux.qr import FORMAT_UR
 
-    # "Back" is not a failure - it must not flash an error
+    ctx, home, sign_message, _, _ = _scan_home(mocker, tdata)
+    _patch_camera(mocker, UR("crypto-hdkey", b"\xa0"), FORMAT_UR)
+
+    home.scan()
+    assert flashed(ctx, "Failed to load")
+    home.sign_psbt.assert_not_called()
+    sign_message.assert_not_called()
+
+
+def test_scan_broken_psbt_never_signs_message(mocker, m5stickv, tdata):
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message = _sign_home(mocker, tdata, [], False)
+    _patch_camera(mocker, "cHNidP8garbage", FORMAT_NONE)
+
+    with pytest.raises(ValueError):
+        home.scan()
+    sign_message.assert_not_called()
+
+
+def test_scan_broken_psbt_file_never_signs_message(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+
+    ctx, home, sign_message = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "bad.psbt", b"garbage")
+
+    with pytest.raises(ValueError):
+        home.scan()
+    sign_message.assert_not_called()
+
+
+def test_scan_dispatches_psbt_from_sd(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    load_file = _patch_sd(mocker, "tx.bin", tdata.P2WPKH_PSBT)
+
+    home.scan()
+    load_file.assert_called_once_with(prompt=False, only_get_filename=True)
+    home.sign_psbt.assert_called_once_with(None, FORMAT_NONE, "tx.bin")
+    sign_message.assert_not_called()
+
+
+def test_scan_dispatches_message_from_sd(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "note.txt", b"hello world")
+
+    home.scan()
+    sign_message.assert_called_once_with(b"hello world", FORMAT_NONE, "note.txt")
+    home.sign_psbt.assert_not_called()
+
+
+def test_scan_sd_read_oserror(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, sign_message = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "note.txt")
+    mocker.patch("krux.pages.home_pages.home._is_psbt_file", return_value=False)
+    mocker.patch("krux.sd_card.SDHandler.read_binary", side_effect=OSError)
+
+    assert home.scan() == MENU_CONTINUE
+    assert flashed(ctx, "Failed to load")
+    sign_message.assert_not_called()
+
+
+def test_scan_sd_read_memoryerror(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, sign_message = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "big.bmp")
+    mocker.patch("krux.pages.home_pages.home._is_psbt_file", return_value=False)
+    mocker.patch("krux.sd_card.SDHandler.read_binary", side_effect=MemoryError)
+
+    assert home.scan() == MENU_CONTINUE
+    assert flashed(ctx, "Failed to load")
+    sign_message.assert_not_called()
+
+
+def test_scan_sd_back_is_silent(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, sign_message = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "")
+
+    assert home.scan() == MENU_CONTINUE
     assert_not_flashed(ctx, "Failed to load")
+    sign_message.assert_not_called()
+
+
+def test_pre_load_psbt_warn_clears_display(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_PAGE
+
+    ctx, home, _ = _sign_home(
+        mocker, tdata, [BUTTON_PAGE], False, tdata.MULTISIG_SIGNING_KEY
+    )
+
+    assert home._pre_load_psbt_warn() is False
+    names = [c[0] for c in ctx.display.method_calls]
+    assert "clear" in names
+    assert names.index("clear") < names.index("draw_centered_text")
+
+
+def test_sign_menu_hides_sd_without_card(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, _ = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER], False
+    )
+    signer = mocker.MagicMock()
+
+    # Review Again > Sign to QR code > Back (no "Sign to SD card" in between)
+    assert home._sign_menu(signer, "", []) == MENU_CONTINUE
+    signer.sign.assert_not_called()
+    assert ctx.input.wait_for_button.call_count == 3
+
+
+XPUB_DESC = (
+    "wpkh([00000000/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3"
+    "XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)"
+)
+HASH64 = "a" * 63 + "1"
+
+
+def test_is_descriptor_text_true(m5stickv):
+    from krux.pages.home_pages.home import _is_descriptor_text
+
+    for text in (
+        XPUB_DESC,
+        "wsh(sortedmulti(2,xpubA/0/*,xpubB/0/*))",
+        "tr(xpubA/0/*)",
+        "sh(wpkh(xpubA/0/*))",
+        "pkh(xpubA/0/*)",
+        '{"label": "x", "descriptor": "wpkh(xpubA/0/*)"}',
+        "  \n" + XPUB_DESC,
+        "WPKH(xpubA)",
+    ):
+        assert _is_descriptor_text(text), text
+
+
+def test_is_descriptor_text_false(m5stickv):
+    from krux.pages.home_pages.home import _is_descriptor_text
+
+    for text in (
+        "hello",
+        "wsh is fine",
+        "signmessage m/84h/0h/0h/0/0 ascii:hi",
+        HASH64,
+        "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+        '{"foo": 1}',
+        "",
+    ):
+        assert not _is_descriptor_text(text), text
+
+
+BC1_ADDR = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+
+
+def test_scan_dispatches_descriptor_from_camera(mocker, m5stickv, tdata):
+    from krux.qr import FORMAT_PMOFN
+
+    ctx, home, sign_message, load_wallet, verify_address = _scan_home(mocker, tdata)
+    _patch_camera(mocker, XPUB_DESC, FORMAT_PMOFN)
+
+    assert home.scan() == 0
+    load_wallet.assert_called_once_with(XPUB_DESC, FORMAT_PMOFN, False)
+    sign_message.assert_not_called()
+    verify_address.assert_not_called()
+    home.sign_psbt.assert_not_called()
+
+
+def test_scan_dispatches_descriptor_ur_from_camera(mocker, m5stickv, tdata):
+    from uUR import UR
+    from krux.qr import FORMAT_UR
+
+    for ur_type in ("crypto-output", "crypto-account"):
+        ctx, home, sign_message, load_wallet, _ = _scan_home(mocker, tdata)
+        ur = UR(ur_type, b"\xa0")
+        _patch_camera(mocker, ur, FORMAT_UR)
+
+        home.scan()
+        load_wallet.assert_called_once_with(ur, FORMAT_UR, False)
+        sign_message.assert_not_called()
+        assert_not_flashed(ctx, "Failed to load")
+
+
+def test_scan_dispatches_address_from_camera(mocker, m5stickv, tdata):
+    from krux.qr import FORMAT_NONE
+
+    for text in (
+        BC1_ADDR,
+        BC1_ADDR.upper(),
+        "bitcoin:" + BC1_ADDR + "?amount=1",
+        "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+        "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy",
+        "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn",
+    ):
+        ctx, home, sign_message, load_wallet, verify_address = _scan_home(mocker, tdata)
+        _patch_camera(mocker, text, FORMAT_NONE)
+
+        assert home.scan() == 0
+        verify_address.assert_called_once_with(text)
+        sign_message.assert_not_called()
+        load_wallet.assert_not_called()
+
+
+def test_scan_plain_lookalikes_go_to_message(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+
+    for text in (
+        "bc1 is cool",
+        "wsh is fine",
+        HASH64,
+        "bc1",
+        "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN0",  # bad checksum, e.g. a nonce
+        "Policy: be nice",
+    ):
+        ctx, home, sign_message, load_wallet, verify_address = _scan_home(
+            mocker, tdata, [BUTTON_ENTER]
+        )
+        _patch_camera(mocker, text, FORMAT_NONE)
+
+        home.scan()
+        sign_message.assert_called_once_with(text, FORMAT_NONE, "")
+        load_wallet.assert_not_called()
+        verify_address.assert_not_called()
+
+
+def test_scan_dispatches_descriptor_from_sd(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, load_wallet, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "w.txt", XPUB_DESC.encode())
+
+    home.scan()
+    load_wallet.assert_called_once_with(XPUB_DESC, FORMAT_NONE, True)
+    sign_message.assert_not_called()
+
+
+def test_scan_undecodable_bytes_go_to_message(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, load_wallet, verify_address = _scan_home(
+        mocker, tdata, [BUTTON_ENTER]
+    )
+    _patch_camera(mocker, b"\xff\xfe\x00\x80", FORMAT_NONE)
+
+    home.scan()
+    sign_message.assert_called_once_with(b"\xff\xfe\x00\x80", FORMAT_NONE, "")
+    load_wallet.assert_not_called()
+    verify_address.assert_not_called()
+
+
+def test_scan_load_method_back(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+
+    # Load from camera > Load from SD card > Back
+    ctx, home, sign_message, load_wallet, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    load_file = _patch_sd(mocker, "note.txt")
+
+    assert home.scan() == MENU_CONTINUE
+    load_file.assert_not_called()
+    sign_message.assert_not_called()
+    load_wallet.assert_not_called()
+
+
+def test_scan_back_returns_continue_without_flash(mocker, m5stickv, tdata):
+    from krux.pages import MENU_CONTINUE
+
+    ctx, home, sign_message, load_wallet, verify_address = _scan_home(mocker, tdata)
+    _patch_camera(mocker, None, None)
+
+    assert home.scan() == MENU_CONTINUE
+    assert_not_flashed(ctx, "Failed to load")
+    sign_message.assert_not_called()
+    load_wallet.assert_not_called()
+    verify_address.assert_not_called()
+
+
+def test_scan_address_with_trailing_newline_is_stripped(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, _, verify_address = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "a.txt", (BC1_ADDR + "\n").encode())
+
+    home.scan()
+    verify_address.assert_called_once_with(BC1_ADDR)
+    sign_message.assert_not_called()
+
+
+def test_scan_dispatches_key_value_descriptor_file(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, load_wallet, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "w.txt", tdata.BLUEWALLET_MULTISIG_FILE.encode())
+
+    home.scan()
+    load_wallet.assert_called_once_with(
+        tdata.BLUEWALLET_MULTISIG_FILE, FORMAT_NONE, True
+    )
+    sign_message.assert_not_called()
+
+
+def test_scan_descriptor_lookalike_shows_error(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message = _sign_home(mocker, tdata, [BUTTON_ENTER], False)
+    _patch_camera(mocker, "tr(y) again", FORMAT_NONE)
+
+    home.scan()
+    assert any(
+        "Invalid wallet:" in str(call)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+    sign_message.assert_not_called()
+
+
+def test_scan_bad_key_value_file_shows_error(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    bad = tdata.BLUEWALLET_MULTISIG_FILE.replace("Format: P2WSH", "Format: P2TR")
+    assert bad != tdata.BLUEWALLET_MULTISIG_FILE
+    ctx, home, sign_message = _sign_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "w.txt", bad.encode())
+
+    home.scan()
+    assert any(
+        "Invalid wallet:" in str(call)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+    sign_message.assert_not_called()
+
+
+def test_scan_ur_bytes(mocker, m5stickv, tdata):
+    from uUR import UR, Types
+    from krux.qr import FORMAT_UR
+
+    ctx, home, sign_message, load_wallet, _ = _scan_home(mocker, tdata)
+    ur = UR("bytes", Types.bytes_to_cbor(tdata.P2WPKH_PSBT))
+    _patch_camera(mocker, ur, FORMAT_UR)
+    home.scan()
+    home.sign_psbt.assert_called_once_with(ur, FORMAT_UR, "")
+    load_wallet.assert_not_called()
+
+    ctx, home, sign_message, load_wallet, _ = _scan_home(mocker, tdata)
+    ur = UR("bytes", Types.bytes_to_cbor(XPUB_DESC.encode()))
+    _patch_camera(mocker, ur, FORMAT_UR)
+    home.scan()
+    load_wallet.assert_called_once_with(ur, FORMAT_UR, False)
+    home.sign_psbt.assert_not_called()
+
+    ctx, home, sign_message, load_wallet, _ = _scan_home(mocker, tdata)
+    _patch_camera(mocker, UR("bytes", Types.bytes_to_cbor(b"hello")), FORMAT_UR)
+    home.scan()
+    assert flashed(ctx, "Failed to load")
+    sign_message.assert_not_called()
+    load_wallet.assert_not_called()
+
+
+def test_ur_bytes_psbt_is_signable(mocker, m5stickv, tdata):
+    from uUR import UR, Types
+    from krux.psbt import PSBTSigner
+    from krux.qr import FORMAT_UR
+    from krux.wallet import Wallet
+
+    ur = UR("bytes", Types.bytes_to_cbor(tdata.P2WPKH_PSBT))
+    signer = PSBTSigner(Wallet(tdata.SINGLESIG_SIGNING_KEY), ur, FORMAT_UR)
+    assert signer.psbt is not None
+
+
+def test_scan_unknown_data_back(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.datum_tool import DatumTool
+    from krux.qr import FORMAT_NONE
+
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER]
+    )
+    _patch_camera(mocker, "hello world", FORMAT_NONE)
+    view_contents = mocker.patch.object(DatumTool, "view_contents")
+
+    assert home.scan() == MENU_CONTINUE
+    sign_message.assert_not_called()
+    view_contents.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "sd, filename, content, contents, title",
+    [
+        (False, "", b"\xffkef", b"\xffkef", "QR Contents"),
+        # SD text loses its trailing newline, as in Tools > Datum Tool
+        (True, "dir/c.txt", b"0a1b\n", "0a1b", "c.txt"),
+    ],
+)
+def test_scan_unknown_data_opens_datum_tool(
+    mocker, m5stickv, tdata, sd, filename, content, contents, title
+):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.pages.datum_tool import DatumTool
+    from krux.qr import FORMAT_NONE
+
+    load_from_sd = [BUTTON_PAGE, BUTTON_ENTER] if sd else []
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, load_from_sd + [BUTTON_PAGE, BUTTON_ENTER], sd
+    )
+    if sd:
+        _patch_sd(mocker, filename, content)
+    else:
+        _patch_camera(mocker, content, FORMAT_NONE)
+    view_contents = mocker.patch.object(
+        DatumTool, "view_contents", autospec=True, return_value=0
+    )
+
+    assert home.scan() == 0
+    view_contents.assert_called_once()
+    page = view_contents.call_args[0][0]
+    assert (page.contents, page.title) == (contents, title)
+    sign_message.assert_not_called()
+
+
+def test_scan_signmessage_request_skips_menu(mocker, m5stickv, tdata):
+    from krux.qr import FORMAT_NONE
+
+    request = "signmessage m/84h/0h/0h/0/0 ascii:hello"
+    ctx, home, sign_message, _, _ = _scan_home(mocker, tdata)
+    _patch_camera(mocker, request, FORMAT_NONE)
+
+    home.scan()
+    sign_message.assert_called_once_with(request, FORMAT_NONE, "")
+
+
+def test_scan_seed_qr_is_refused(mocker, m5stickv, tdata):
+    from embit.bip39 import mnemonic_to_bytes
+    from embit.wordlists.bip39 import WORDLIST
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.qr import FORMAT_NONE
+
+    mnemonic = tdata.SINGLESIG_SIGNING_KEY.mnemonic
+    compact = mnemonic_to_bytes(mnemonic)
+    seed_qr = "".join("%04d" % WORDLIST.index(w) for w in mnemonic.split())
+    # the loaded seed, any other seed, and a binary hash of the same size
+    for data in (compact, compact.decode("latin-1"), seed_qr, b"\xff" * 32):
+        ctx, home, sign_message, _, _ = _scan_home(mocker, tdata)
+        _patch_camera(mocker, data, FORMAT_NONE)
+
+        home.scan()
+        assert flashed(ctx, "Failed to load")
+        sign_message.assert_not_called()
+
+    # text of the same sizes and digits that are not a mnemonic are messages
+    for data in ("I own this wallet on 2026-12-05.", "1" * 48, HASH64):
+        ctx, home, sign_message, _, _ = _scan_home(mocker, tdata, [BUTTON_ENTER])
+        _patch_camera(mocker, data, FORMAT_NONE)
+
+        home.scan()
+        assert_not_flashed(ctx, "Failed to load")
+        sign_message.assert_called_once_with(data, FORMAT_NONE, "")
+
+    # a file picked on the SD card is still signed
+    ctx, home, sign_message, _, _ = _scan_home(
+        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER], True
+    )
+    _patch_sd(mocker, "h.bin", compact)
+
+    home.scan()
+    sign_message.assert_called_once_with(compact, FORMAT_NONE, "h.bin")
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        ("1" * 97, False),  # longer than any SeedQR
+        ("\U0001f600" * 16, False),  # neither latin-1 nor shift-jis
+        ("\u3042" * 16, True),  # shift-jis, 32 bytes of non-text
+        # size alone decides CompactSeedQR: non-ASCII text of 16 or 32
+        # bytes is refused too, it has no checksum to tell them apart
+        ("caf\xe9 caf\xe9 caf\xe9 x", True),  # 16 chars
+        ("a" * 48, False),  # not digits
+        ("9" * 48, False),  # 9999 is past the 2048 word wordlist
+        ("1" * 48, False),  # digits, but a bad checksum
+        ("1" * 50, False),  # not a SeedQR size
+    ],
+)
+def test_is_seed_qr(m5stickv, data, expected):
+    from krux.pages.home_pages.home import _is_seed_qr
+
+    assert _is_seed_qr(data) == expected

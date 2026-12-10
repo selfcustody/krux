@@ -2,14 +2,9 @@ include _load-12-word-mnemonic.txt
 press BUTTON_A
 wait 1
 
-# Navigate to Sign
-x2 press BUTTON_C
+# Navigate to Scan / Load
 press BUTTON_A
 
-press BUTTON_A
-screenshot sign-psbt-wallet-not-loaded-warning.png
-
-press BUTTON_A
 qrcode singlesig-psbt-p1of5.png
 wait 0.5
 qrcode singlesig-psbt-p2of5.png
@@ -20,6 +15,10 @@ qrcode singlesig-psbt-p4of5.png
 wait 0.5
 qrcode singlesig-psbt-p5of5.png
 wait 0.5
+
+# the missing descriptor warning now shows after the scan
+screenshot sign-psbt-wallet-not-loaded-warning.png
+press BUTTON_A
 
 screenshot sign-psbt-sign-prompt.png
 
