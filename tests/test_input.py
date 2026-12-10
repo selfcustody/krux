@@ -503,6 +503,26 @@ def test_wait_for_button_blocks_until_enter_released(mocker, m5stickv):
     krux.input.wdt.feed.assert_called()
 
 
+def test_wait_for_button_calls_idle_fnc_while_waiting(mocker, m5stickv):
+    from krux.input import Input, RELEASED, PRESSED, BUTTON_ENTER
+
+    input = Input()
+    input = reset_input_states(mocker, input)
+
+    mocker.patch.object(time, "ticks_ms", side_effect=mock_timer_ticks())
+    # First event is consumed by flush_events, then two idle cycles, then a press
+    mocker.patch.object(input, "enter_event", side_effect=[False, False, False, True])
+    mocker.patch.object(
+        input, "enter_value", side_effect=[RELEASED, PRESSED, PRESSED, RELEASED]
+    )
+    idle_fnc = mocker.MagicMock()
+
+    btn = input.wait_for_fastnav_button(True, idle_fnc=idle_fnc)
+
+    assert btn == BUTTON_ENTER
+    assert idle_fnc.call_count == 2
+
+
 def test_wait_for_button_blocks_until_page_released(mocker, m5stickv):
     import krux
     from krux.input import Input, RELEASED, PRESSED, BUTTON_PAGE
