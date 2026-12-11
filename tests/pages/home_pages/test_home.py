@@ -33,6 +33,8 @@ def tdata(mocker):
 
     TEST_XOR_24_WORD_MNEMONIC_1 = "romance wink lottery autumn shop bring dawn tongue range crater truth ability miss spice fitness easy legal release recall obey exchange recycle dragon room"
     TEST_XOR_24_WORD_MNEMONIC_2 = "lion misery divide hurry latin fluid camp advance illegal lab pyramid unaware eager fringe sick camera series noodle toy crowd jeans select depth lounge"
+    # Stackbit 1248: repeating the first 12 words also passes the 24 words checksum
+    STACKBIT_24_WORD_MNEMONIC = "mix fiscal this olive tooth learn rebuild notice true example unlock lens style brand wrap lab together fine loyal great able reunion spend avocado"
     TEST_XOR_24_WORD_MNEMONIC_INTERMEDIARY_RESULT = "defy island room gas rookie easily blame travel school excess egg unable since milk mother grace rocket case fence photo decorate idle junior cross"
     TEST_XOR_24_WORD_MNEMONIC_3 = "vault nominee cradle silk own frown throw leg cactus recall talent worry gadget surface shy planet purpose coffee drip few seven term squeeze educate"
     TEST_XOR_24_WORD_MNEMONIC_RESULT = "silent toe meat possible chair blossom wait occur this worth option bag nurse find fish scene bench asthma bike wage world quit primary indoor"
@@ -209,6 +211,8 @@ def tdata(mocker):
             "P2WSH_PSBT_B64",
             "SIGNED_P2WSH_PSBT_B64",
             "P2WPKH_HIGH_FEE_PSBT",
+            "STACKBIT_24_WORD_MNEMONIC",
+            "ACTION_MNEMONIC",
         ],
     )(
         TEST_12_WORD_MNEMONIC,
@@ -264,6 +268,8 @@ def tdata(mocker):
         P2WSH_PSBT_B64,
         SIGNED_P2WSH_PSBT_B64,
         P2WPKH_HIGH_FEE_PSBT,
+        STACKBIT_24_WORD_MNEMONIC,
+        ACTION_MNEMONIC,
     )
 
 
