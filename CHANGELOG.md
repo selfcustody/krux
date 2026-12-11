@@ -7,6 +7,7 @@ Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ f
 
 ### Improvements
   - on-device Test Suite checks ECDSA and Schnorr signatures.
+  - offer to verify the backup of a new mnemonic by asking for 3 of its words.
 
 ### DevOps Hardening
   - embit no longer falls back to pure Python secp256k1: tests and the simulator need `uv run poe secp256k1-build`.
