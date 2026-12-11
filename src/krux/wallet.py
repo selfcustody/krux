@@ -383,7 +383,7 @@ def parse_key_value_file(wallet_data):
         for i in range(len(key_vals)):
             kv = key_vals[i]
             kv_prefix = kv[:4].lower()
-            if kv_prefix[1:] == "pub" and kv_prefix[0] in ["x", "z", "t", "v"]:
+            if kv_prefix[1:] == "pub" and kv_prefix[0] in "xyztuv":
                 xpub = Key.from_string(kv).key.to_base58()
                 fingerprint = key_vals[i - 1]
                 keys.append((xpub, fingerprint))
