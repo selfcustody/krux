@@ -231,6 +231,20 @@ class Login(MnemonicLoader):
         )
         return menu
 
+    def _edit_mnemonic(self, mnemonic, new):
+        """Shows the words in the mnemonic editor. A new mnemonic is then
+        offered a backup check, and Back or a wrong pick shows the words again"""
+        from krux.pages.mnemonic_editor import MnemonicEditor
+
+        while True:
+            mnemonic = MnemonicEditor(self.ctx, mnemonic, new).edit()
+            if mnemonic is None or not new:
+                return mnemonic
+            from krux.pages.new_mnemonic.backup_check import BackupCheck
+
+            if BackupCheck(self.ctx).verify(mnemonic):
+                return mnemonic
+
     def _load_key_from_words(self, words, charset=LETTERS, new=False):
         mnemonic = " ".join(words)
 
@@ -240,9 +254,7 @@ class Login(MnemonicLoader):
                 if self._confirm_key_from_digits(mnemonic, charset) is not None:
                     return MENU_CONTINUE
 
-            from krux.pages.mnemonic_editor import MnemonicEditor
-
-            mnemonic = MnemonicEditor(self.ctx, mnemonic, new).edit()
+            mnemonic = self._edit_mnemonic(mnemonic, new)
         if mnemonic is None:
             return MENU_CONTINUE
 

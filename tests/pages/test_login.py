@@ -184,7 +184,7 @@ def test_load_from_storage(m5stickv, mocker):
 
 def test_new_12w_from_snapshot(m5stickv, mocker):
     from krux.pages.login import Login
-    from krux.input import BUTTON_ENTER
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE
 
     # mocks a result of a hashed image
     mocker.patch(
@@ -204,6 +204,9 @@ def test_new_12w_from_snapshot(m5stickv, mocker):
         # Words
         [BUTTON_ENTER]
         +
+        # Backup check: move to No, press it
+        [BUTTON_PAGE, BUTTON_ENTER]
+        +
         # Load Wallet
         [BUTTON_ENTER]
     )
@@ -214,6 +217,65 @@ def test_new_12w_from_snapshot(m5stickv, mocker):
 
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
     assert ctx.wallet.key.mnemonic == MNEMONIC
+
+
+@pytest.mark.parametrize("wrong_pick", [False, True], ids=["back", "wrong"])
+def test_new_12w_backup_check_retry_then_pass(
+    m5stickv, mocker, monkeypatch, wrong_pick
+):
+    """Back or a wrong pick in the backup check shows the words again, and a
+    passed check then loads the wallet"""
+    import sys
+    from krux.pages.login import Login
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+    from tests.shared_mocks import DeviceRandom
+
+    # Each try asks words 1, 2 and 3; every other choice is picked with 0
+    monkeypatch.setitem(
+        sys.modules,
+        "urandom",
+        DeviceRandom([0, 1, 2] + [0] * 3 + [0, 1, 2] + [0] * 9),
+    )
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=b"\x01" * 32
+    )
+
+    if wrong_pick:
+        # Word 1: acoustic, then read the error
+        show_words_again = [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER]
+    else:
+        # Word 1: < Back
+        show_words_again = [BUTTON_PAGE_PREV, BUTTON_ENTER]
+
+    BTN_SEQUENCE = (
+        # 12 words, proceed msg, SHA256, Words
+        [BUTTON_ENTER] * 4
+        # Verify backup? Yes
+        + [BUTTON_ENTER]
+        + show_words_again
+        # Words, Verify backup? Yes
+        + [BUTTON_ENTER, BUTTON_ENTER]
+        # Word 1 absurd: [absurd, acoustic, amount, doctor]
+        + [BUTTON_ENTER]
+        # Word 2 amount: [absurd, acoustic, amount, doctor]
+        + [BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER]
+        # Word 3 doctor: [absurd, acoustic, amount, doctor]
+        + [BUTTON_PAGE, BUTTON_PAGE, BUTTON_PAGE, BUTTON_ENTER]
+        # Load Wallet
+        + [BUTTON_ENTER]
+    )
+    MNEMONIC = "absurd amount doctor acoustic avoid letter advice cage absurd amount doctor adjust"
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    login = Login(ctx)
+    login.new_key_from_snapshot()
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert ctx.wallet.key.mnemonic == MNEMONIC
+    flashed = [call.args[0] for call in ctx.display.flash_text.call_args_list]
+    assert flashed == ["Backup verified"]
+    # asked again after the words were shown again
+    asked = [call.args[0] for call in ctx.display.draw_hcentered_text.call_args_list]
+    assert asked.count("Verify backup?") == 2
 
 
 def test_new_24w_from_snapshot(m5stickv, mocker):
@@ -237,6 +299,9 @@ def test_new_24w_from_snapshot(m5stickv, mocker):
         +
         # Words 2x
         [BUTTON_ENTER, BUTTON_ENTER]
+        +
+        # Backup check: move to No, press it
+        [BUTTON_PAGE, BUTTON_ENTER]
         +
         # Load Wallet
         [BUTTON_ENTER]
@@ -278,6 +343,9 @@ def test_new_double_mnemonic_from_snapshot(m5stickv, mocker):
         +
         # Words 2x
         [BUTTON_ENTER, BUTTON_ENTER]
+        +
+        # Backup check: move to No, press it
+        [BUTTON_PAGE, BUTTON_ENTER]
         +
         # Load Wallet
         [BUTTON_ENTER]
@@ -770,6 +838,8 @@ def test_create_key_from_text(m5stickv, mocker):
             )
             + [
                 BUTTON_ENTER,  # 12 word confirm
+                BUTTON_PAGE,  # Backup check: move to No
+                BUTTON_ENTER,  # press No
                 BUTTON_ENTER,  # Load wallet
             ],
             "ability ability ability ability ability ability ability ability ability ability ability north",

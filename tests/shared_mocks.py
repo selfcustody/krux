@@ -1,5 +1,6 @@
 from unittest import mock
 from unittest.mock import MagicMock
+from random import Random
 import pyqrcode
 import zlib
 import base64
@@ -192,6 +193,25 @@ def get_mock_open(files: dict[str, str]):
 
 def statvfs(_):
     return (8192, 8192, 1896512, 1338303, 1338303, 0, 0, 0, 0, 255)
+
+
+class DeviceRandom:
+    """Stands in for MaixPy's urandom, which has no shuffle or sample.
+    randrange returns the scripted values first, then values from a seeded
+    generator"""
+
+    def __init__(self, values=None, seed=0):
+        self.values = list(values or [])
+        self.seeds = []
+        self._rng = Random(seed)
+
+    def seed(self, value):
+        self.seeds.append(value)
+
+    def randrange(self, stop):
+        if self.values:
+            return self.values.pop(0)
+        return self._rng.randrange(stop)
 
 
 class TimeMocker:
