@@ -1817,6 +1817,51 @@ def test_kefenvelope_seal_ui(m5stickv, mocker):
     )
 
 
+@pytest.mark.parametrize("outcome", ["sealed", "refused", "cancelled"])
+def test_kefenvelope_seal_ui_clears_key(m5stickv, mocker, outcome):
+    """The key typed is not kept, however sealing ends"""
+    from krux.pages.encryption_ui import KEFEnvelope, OVERRIDE_VERSION
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+    ]
+    if outcome == "refused":
+        BTN_SEQUENCE += [
+            BUTTON_PAGE,  # decline default mode
+            BUTTON_ENTER,  # select AES-ECB v1, the first version
+        ]
+    else:
+        BTN_SEQUENCE += [
+            BUTTON_ENTER,  # accept default mode
+            # GCM cam entropy
+            BUTTON_PAGE if outcome == "cancelled" else BUTTON_ENTER,
+        ]
+    mocker.patch(
+        "krux.pages.capture_entropy.CameraEntropy.capture", return_value=I_VECTOR
+    )
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = KEFEnvelope(ctx)
+    page.label = "my ID"
+    input_key_ui = mocker.spy(page, "input_key_ui")
+
+    if outcome == "refused":
+        with pytest.raises(ValueError, match="Duplicate blocks in ECB mode"):
+            page.seal_ui(b"sixteen byte blk" * 3, overrides=[OVERRIDE_VERSION])
+    else:
+        sealed = page.seal_ui(b"plain text", overrides=[OVERRIDE_VERSION])
+        assert (sealed is None) == (outcome == "cancelled")
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert input_key_ui.spy_return is True  # a key was typed
+    assert page._KEFEnvelope__key is None
+    assert page._KEFEnvelope__iv is None
+
+
 def test_kefenvelope_unseal_ui(m5stickv, mocker):
     from krux.pages.encryption_ui import KEFEnvelope
     from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
