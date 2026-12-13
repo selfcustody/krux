@@ -13,12 +13,13 @@ def test_get_vbytes_p2sh_p2wsh(m5stickv):
     assert SatsVB.get_vbytes(policy, {P2WSH: 1}, 2, 1) == 333
 
     # Other shapes, with the same witness as the native vectors below
-    for m, n, vbytes in (
+    cases = [
         (2, 2, 316),  # witness 219 WU, 315.5 vB
         (3, 5, 403),  # witness 394 WU, 403 vB
         (4, 7, 474),  # witness 535 WU, 473.5 vB
         (3, 8, 455),  # witness 498 WU, 455 vB
-    ):
+    ]
+    for m, n, vbytes in cases:
         policy = {"type": P2SH_P2WSH, "m": m, "n": n}
         assert SatsVB.get_vbytes(policy, {P2WSH: 1}, 2, 1) == vbytes
 
