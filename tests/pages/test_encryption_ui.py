@@ -1856,6 +1856,37 @@ def test_kefenvelope_seal_ui_clears_key(m5stickv, mocker, outcome):
     assert page._KEFEnvelope__iv is None
 
 
+def test_kefenvelope_seal_ui_suggested_version_refused_raises(m5stickv, mocker):
+    """Without OVERRIDE_VERSION a refused version is not asked again, the
+    error reaches the caller and the key is still cleared"""
+    from krux import kef
+    from krux.krux_settings import Settings
+    from krux.pages.encryption_ui import KEFEnvelope
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+
+    BTN_SEQUENCE = [
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # key is "a"
+        BUTTON_PAGE_PREV,  # back to Go
+        BUTTON_ENTER,  # select Go
+        BUTTON_ENTER,  # confirm key "a"
+    ]
+    Settings().encryption.version = "AES-ECB"
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    page = KEFEnvelope(ctx)
+    page.label = "my ID"
+    # NUL padding turns the 15 byte tail into a copy of the first block
+    a = b"0123456789abcde\x00"
+    plaintext = a + a[:15]
+    assert kef.suggest_versions(plaintext, "AES-ECB")[0] == 5
+    with pytest.raises(ValueError, match="Duplicate blocks in ECB mode"):
+        page.seal_ui(plaintext)
+
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+    assert page._KEFEnvelope__key is None
+    assert page._KEFEnvelope__iv is None
+
+
 def test_kefenvelope_seal_ui_refused_version_asks_again(m5stickv, mocker):
     """A version picked by hand that can't take the plaintext is told, and the
     version is asked again with the same key and ID"""
