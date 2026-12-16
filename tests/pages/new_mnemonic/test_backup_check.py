@@ -24,12 +24,12 @@ def drawn_texts(ctx):
 
 
 def test_skip_loads_without_asking_words(m5stickv, mocker, monkeypatch, tdata):
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.input import BUTTON_PAGE
 
     use_device_random(monkeypatch)
     from krux.pages.new_mnemonic.backup_check import BackupCheck
 
-    BTN_SEQUENCE = [BUTTON_PAGE, BUTTON_ENTER]  # Verify backup? No
+    BTN_SEQUENCE = [BUTTON_PAGE]  # Verify backup? No
     ctx = create_ctx(mocker, BTN_SEQUENCE)
 
     assert BackupCheck(ctx).verify(tdata.TEST_12_WORD_MNEMONIC) is True
@@ -124,7 +124,7 @@ def test_touch_pass(amigo, mocker, monkeypatch, tdata):
     from krux.pages.new_mnemonic.backup_check import BackupCheck
 
     TOUCH_SEQUENCE = [
-        0,  # Verify backup? Yes
+        1,  # Verify backup? Yes
         0,  # Word 1: olympic
         1,  # Word 6: program
         3,  # Word 11: velvet
@@ -143,7 +143,7 @@ def test_touch_skip(amigo, mocker, monkeypatch, tdata):
     use_device_random(monkeypatch)
     from krux.pages.new_mnemonic.backup_check import BackupCheck
 
-    ctx = create_ctx(mocker, [BUTTON_TOUCH], touch_seq=[1])  # No
+    ctx = create_ctx(mocker, [BUTTON_TOUCH], touch_seq=[0])  # No
 
     assert BackupCheck(ctx).verify(tdata.TEST_12_WORD_MNEMONIC) is True
     assert not any(text.startswith("Word ") for text in drawn_texts(ctx))

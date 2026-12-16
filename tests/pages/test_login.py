@@ -216,8 +216,8 @@ def test_new_12w_from_snapshot(m5stickv, mocker):
         # Words
         [BUTTON_ENTER]
         +
-        # Backup check: move to No, press it
-        [BUTTON_PAGE, BUTTON_ENTER]
+        # Backup check: No
+        [BUTTON_PAGE]
         +
         # Load Wallet
         [BUTTON_ENTER]
@@ -312,8 +312,8 @@ def test_new_24w_from_snapshot(m5stickv, mocker):
         # Words 2x
         [BUTTON_ENTER, BUTTON_ENTER]
         +
-        # Backup check: move to No, press it
-        [BUTTON_PAGE, BUTTON_ENTER]
+        # Backup check: No
+        [BUTTON_PAGE]
         +
         # Load Wallet
         [BUTTON_ENTER]
@@ -356,8 +356,8 @@ def test_new_double_mnemonic_from_snapshot(m5stickv, mocker):
         # Words 2x
         [BUTTON_ENTER, BUTTON_ENTER]
         +
-        # Backup check: move to No, press it
-        [BUTTON_PAGE, BUTTON_ENTER]
+        # Backup check: No
+        [BUTTON_PAGE]
         +
         # Load Wallet
         [BUTTON_ENTER]
@@ -926,8 +926,7 @@ def test_create_key_from_text(m5stickv, mocker):
             )
             + [
                 BUTTON_ENTER,  # 12 word confirm
-                BUTTON_PAGE,  # Backup check: move to No
-                BUTTON_ENTER,  # press No
+                BUTTON_PAGE,  # Backup check: No
                 BUTTON_ENTER,  # Load wallet
             ],
             "ability ability ability ability ability ability ability ability ability ability ability north",
