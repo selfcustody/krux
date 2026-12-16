@@ -56,15 +56,7 @@ class BackupCheck(Page):
     def _wants_check(self):
         """Asks whether to check the backup, Yes or No"""
         self.ctx.display.clear()
-        lines = self.ctx.display.draw_hcentered_text(t("Verify backup?"))
-        menu = Menu(
-            self.ctx,
-            [(t("Yes"), lambda: MENU_EXIT), (t("No"), lambda: MENU_EXIT)],
-            offset=DEFAULT_PADDING + (lines + 1) * FONT_HEIGHT,
-            back_label=None,
-        )
-        index, _ = menu.run_loop()
-        return index == 0
+        return self.prompt(t("Verify backup?"), self.ctx.display.height() // 2)
 
     def _pick_positions(self, word_count):
         """Picks the word positions to ask for, in ascending order"""
