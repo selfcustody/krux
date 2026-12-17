@@ -772,6 +772,23 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
     assert page.encodings == ["hex_via_utf8?"]
     assert "Save to SD card" in options(page)
 
+    # nor is text of SeedQR length with no digit at all, as text or bytes
+    for other in (
+        "A" * 44,
+        "A" * 48,
+        "-" * 48,
+        "\x00" * 48,
+        "Hello_there,_this_is_a_plain_note_for_the_SD_ok!",
+        "A" * 92,
+        "A" * 96,
+    ):
+        for contents in (other, other.encode()):
+            page = DatumTool(create_ctx(mocker, []))
+            page.contents = contents
+            page._analyze_contents()
+            assert page.sensitive == False
+            assert "Save to SD card" in options(page)
+
     # a KEF envelope holding the words as text: once decrypted, still secret
     version = [k for k, v in kef.VERSIONS.items() if v["name"] == "AES-GCM"][0]
     cipher = kef.Cipher(b"a", "mnemonic", 10000)

@@ -188,10 +188,9 @@ def maybe_mnemonic_text(text):
         return True
 
     # does it look like a 12 or 24 word decimal mnemonic / StandardSeedQR,
-    # or one word short?
-    return (
-        len(text) in (11 * 4, 12 * 4, 23 * 4, 24 * 4)
-        and len(set((x in "0123456789" for x in text))) == 1
+    # or one word short? Every character must be a digit
+    return len(text) in (11 * 4, 12 * 4, 23 * 4, 24 * 4) and all(
+        x in "0123456789" for x in text
     )
 
 
