@@ -879,6 +879,21 @@ def test_load_encrypted_mnemonic_wrong_encrypted_key(m5stickv, mocker):
     decrypt.assert_not_called()
 
 
+def test_unseal_ui_value_error_clears_key_and_counts_failure(m5stickv, mocker):
+    from krux.pages.encryption_ui import KEFEnvelope
+    from tests.pages.test_login import KEF_ENVELOPE_SHORT_PAYLOAD
+
+    KEFEnvelope._failed_attempts = 0
+    page = KEFEnvelope(create_ctx(mocker, []))
+    assert page.parse(KEF_ENVELOPE_SHORT_PAYLOAD)
+    page._KEFEnvelope__key = b"abc"
+    with pytest.raises(KeyError, match="Failed to decrypt"):
+        page.unseal_ui(prompt_decrypt=False)
+    assert page._KEFEnvelope__key is None
+    assert KEFEnvelope._failed_attempts == 1
+    KEFEnvelope._failed_attempts = 0
+
+
 def test_decrypt_kef_offers_decrypt_ui_appropriately(m5stickv, mocker):
     """
     Intention here is to verify that KEFEnvelope class is instantiated
