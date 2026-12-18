@@ -128,6 +128,24 @@ Calculating Shannon's entropy on a real sample of dice rolls provides insights i
 
 Shannon's entropy evaluates the statistical probability distribution of samples of a dice roll. An even distribution results in higher entropy, closer to the theoretical maximum entropy, which assumes perfectly distributed rolls. An uneven distribution, created, for example, by a biased die, will result in lower Shannon's entropy. In an extreme case, with a terribly biased die that always lands on the same side, Shannon's entropy will be zero.
 
+#### Min-Entropy
+
+Shannon's entropy is an *average-case* measure: it can stay relatively high even when one particular outcome is meaningfully more likely than the others. That is exactly the scenario an attacker would exploit, since a brute-force or dictionary-style attack targets the single most likely sequence first, not the average one. For this reason, Krux also shows **min-entropy**, the conservative, worst-case measure recommended by [NIST SP 800-90B](https://csrc.nist.gov/pubs/sp/800/90/b/final) for exactly this purpose:
+
+![H_{min}(X) = -\log_2(p_{max})](img/math/eq-24.svg){ .math-display }
+
+where *p<sub>max</sub>* is the probability of the single most frequent outcome observed. For *N* independent rolls, the total min-entropy is:
+
+![H_{min,total} = N \times \left(-\log_2(p_{max})\right)](img/math/eq-25.svg){ .math-display }
+
+Using the same 50-roll sample from the Shannon example above (`4, 9, 7, 10, 12, 8` occurrences for faces 1 through 6), the most frequent face is `5`, rolled 12 times:
+
+![p_{max} = \frac{12}{50} = 0.24](img/math/eq-26.svg){ .math-display }
+![H_{min} = -\log_2(0.24) \approx 2.059 \text{ bits per roll}](img/math/eq-27.svg){ .math-display }
+![H_{min,total} = 50 \times 2.059 \approx 103 \text{ bits}](img/math/eq-28.svg){ .math-display }
+
+This is lower than the ~125.8 bits Shannon's formula gave for the very same data. The formula is a *plug-in estimate*: it treats the observed proportion of the most frequent face as if it were the die's true probability, with no margin for sampling noise. With tens of rolls, that noise is large, so a fair die can show a min-entropy well below its theoretical value. Min-entropy is therefore informational only: Krux displays it on the "Stats for Nerds" screen, but a low value never triggers a warning and never blocks the generation of a mnemonic. The progress bar and the low entropy warning still use Shannon's entropy.
+
 ## Cryptographic Entropy
 
 Shannon's entropy, while a powerful measure of information content and uncertainty in a statistical distribution for natural samples, is not considered cryptographic entropy due to its inability to detect patterns or other sources of predictability within data. Shannon's formula quantifies the average information produced by a stochastic process, essentially measuring the expected surprise in a sequence of symbols based on their probabilities. However, it does not account for potential structure, correlations, or regularities within the data that could be inserted by a user and exploited by an attacker.
@@ -144,6 +162,7 @@ To mitigate this issue, Krux has implemented a pattern detection algorithm that 
 
 - Krux requires a minimum number of rolls based on theoretical entropy.
 - Krux warns the user if low Shannon's entropy, calculated with the actual rolls, is detected.
+- Krux displays both Shannon's entropy and min-entropy of the actual rolls on the "Stats for Nerds" screen. Only Shannon's entropy is used to warn the user, min-entropy is informational.
 - Krux warns the user if it suspects there are patterns within the actual rolls.
 
 ## Conclusion
