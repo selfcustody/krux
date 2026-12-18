@@ -87,7 +87,6 @@ specification. The commit types we use are:
 - `feat`: new feature (`src/**`; tests and docs should accompany it);
 - `fix`: bug fix (use `!` for breaking changes; tests and docs should
   accompany it);
-- `i18n`: addition or fix of locale strings;
 - `refactor`: change that neither fixes a bug nor adds a feature;
 - `style`: formatting, colors, icons, etc., with no functional change;
 - `test`: adding or correcting tests.
