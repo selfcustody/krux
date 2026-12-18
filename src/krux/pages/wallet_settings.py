@@ -145,6 +145,8 @@ class PassphraseEditor(Page):
 
         try:
             data = decrypt_kef(self.ctx, data)
+            if data is None:  # user cancelled key entry
+                return MENU_CONTINUE
 
             # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
             try:

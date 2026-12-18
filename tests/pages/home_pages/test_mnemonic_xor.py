@@ -227,6 +227,43 @@ def test_menu_load_qrcode_and_back(mocker, amigo, tdata):
         n += 1
 
 
+def test_cancelled_decrypt_key_from_qrcode(mocker, m5stickv, tdata):
+    from embit.networks import NETWORKS
+    from krux import kef
+    from krux.pages.home_pages.mnemonic_xor import MnemonicXOR
+    from krux.key import Key, TYPE_SINGLESIG
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.pages.qr_capture import QRCodeCapture
+
+    # 12 words encrypted in AES-ECB mode, the length of a 24 word Compact SeedQR
+    cipher = kef.Cipher(b"a", b"a1b2c3d4", 10000)
+    envelope = kef.wrap(b"a1b2c3d4", 5, 10000, cipher.encrypt(bytes(range(16)), 5))
+    assert len(envelope) == 32
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (envelope, 0)
+    )
+
+    btn_seq = [
+        BUTTON_ENTER,  # QR Code
+        BUTTON_ENTER,  # confirm decrypt
+        BUTTON_ENTER,  # type key
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_PAGE_PREV,  # to Esc
+        BUTTON_ENTER,  # go Esc
+        BUTTON_ENTER,  # confirm
+        BUTTON_PAGE_PREV,  # to Back
+        BUTTON_ENTER,  # go Back
+    ]
+    key = Key(tdata.TEST_XOR_24_WORD_MNEMONIC_1, TYPE_SINGLESIG, NETWORKS["test"])
+    ctx = create_ctx(mocker, btn_seq, Wallet(key))
+    mnemonic_xor = MnemonicXOR(ctx)
+    load_words = mocker.patch.object(mnemonic_xor, "_load_key_from_words")
+    mnemonic_xor.load_key()
+    assert ctx.input.wait_for_button.call_count == len(btn_seq)
+    load_words.assert_not_called()
+
+
 def test_load_from_qrcode(mocker, amigo, tdata):
     from embit.networks import NETWORKS
     from krux.pages.home_pages.mnemonic_xor import MnemonicXOR

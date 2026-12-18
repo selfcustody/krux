@@ -746,6 +746,30 @@ def test_decrypt_kef(m5stickv, mocker):
     assert ctx.input.wait_for_button.call_count == 0
 
 
+def test_encryption_key_cancelled_decrypt_key(m5stickv, mocker):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
+    from krux.pages.encryption_ui import EncryptionKey
+    from krux.pages.qr_capture import QRCodeCapture
+
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (ENCRYPTED_QR_DATA_ECB, 0)
+    )
+    for creating in (True, False):
+        btn_seq = [
+            BUTTON_PAGE,  # to scan key
+            BUTTON_ENTER,  # scan key
+            BUTTON_ENTER,  # confirm decrypt
+            BUTTON_ENTER,  # type key
+            BUTTON_PAGE_PREV,  # to Go
+            BUTTON_PAGE_PREV,  # to Esc
+            BUTTON_ENTER,  # go Esc
+            BUTTON_ENTER,  # confirm
+        ]
+        ctx = create_ctx(mocker, btn_seq)
+        assert EncryptionKey(ctx).encryption_key(creating) is None
+        assert ctx.input.wait_for_button.call_count == len(btn_seq)
+
+
 def test_unseal_ui_failed_attempts_backoff(m5stickv, mocker):
     # A failed decrypt must bump KEFEnvelope._failed_attempts and the next
     # attempt must wait via time.sleep_ms with an exponentially growing,

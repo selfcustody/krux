@@ -163,6 +163,8 @@ class WalletDescriptor(Page):
 
         try:
             wallet_data = decrypt_kef(self.ctx, wallet_data)
+            if wallet_data is None:  # user cancelled key entry
+                return None
 
             # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
             try:
