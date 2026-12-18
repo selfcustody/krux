@@ -2220,4 +2220,7 @@ def test_load_nested_multisig_file_with_slip132_keys(
     assert wallet.is_multisig()
     assert wallet.policy["type"] == P2SH_P2WSH
     assert wallet.policy["m"] == 2 and wallet.policy["n"] == 3
-    assert wallet.descriptor.keys[0].key.version == NETWORKS[network]["Ypub"]
+    assert wallet.which_network() == network
+    assert all(
+        key.key.version == NETWORKS[network]["Ypub"] for key in wallet.descriptor.keys
+    )
