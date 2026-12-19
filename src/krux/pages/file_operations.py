@@ -20,6 +20,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+import os
 from krux.pages import (
     Page,
     ESC_KEY,
@@ -29,8 +30,56 @@ from krux.pages import (
 from krux.krux_settings import t
 from krux.sd_card import SDHandler
 from krux.display import BOTTOM_PROMPT_LINE
+from krux.settings import SETTINGS_FILENAME, MNEMONICS_FILE
 
 FILE_SPECIAL = "1234567890[]-._()~"
+
+# Krux reads these from the SD card root on its own, so a save must not
+# create or replace them
+RESERVED_FILENAMES = (SETTINGS_FILENAME, MNEMONICS_FILE)
+
+
+def fat_path(filename):
+    """The folders and name FAT opens for filename: it ignores case and
+    trailing dots and spaces, and resolves "." and ".."
+    """
+    path = []
+    for part in filename.replace("\\", "/").split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if path:
+                path.pop()
+            continue
+        path.append(part.rstrip(". ").lower())
+    return path
+
+
+def is_allowed_filename(filename):
+    """False for a name FAT would cut short at a control character, or
+    store as a reserved file in the card's root
+    """
+    if any(ord(c) < 0x20 for c in filename):
+        return False
+    path = fat_path(filename)
+    return not (len(path) == 1 and path[0] in RESERVED_FILENAMES)
+
+
+def is_listed_filename(filename):
+    """False when filename reaches an existing root file by one of the short
+    8.3 names FAT also matches (SETTIN~1.JSO for settings.json), and not by
+    the name the card lists for it. Names are compared in ASCII lowercase
+    """
+    path = fat_path(filename)
+    if len(path) != 1:
+        # Reserved files are only in the root: other folders keep the
+        # plain Overwrite? prompt
+        return True
+    try:
+        listed = os.listdir(SDHandler.PATH_STR % ".")
+    except OSError:
+        return False
+    return any(name.lower() == path[0] for name in listed)
 
 
 class SaveFile(Page):
@@ -146,8 +195,18 @@ class SaveFile(Page):
             if not final_filename.endswith(file_extension):
                 final_filename += file_extension
 
+            # Never create or replace a file Krux loads on its own
+            if not is_allowed_filename(final_filename):
+                self.flash_error(t("Error:") + "\n\n" + final_filename)
+                continue
+
             # Check for existing file and prompt for overwrite if necessary
             if SDHandler.file_exists(SDHandler.PATH_STR % final_filename):
+                # A short 8.3 name can reach a file listed under another
+                # name, settings.json included: only overwrite listed names
+                if not is_listed_filename(final_filename):
+                    self.flash_error(t("Error:") + "\n\n" + final_filename)
+                    continue
                 self.ctx.display.clear()
                 self.ctx.display.draw_centered_text(
                     t("Filename %s exists on SD card.") % final_filename
