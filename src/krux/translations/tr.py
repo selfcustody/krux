@@ -282,6 +282,7 @@ translation_array = [
     "Adresi Tara",
     "BIP39 Parolasını Tara",
     "Anahtar QR Kodunu Tara",
+    "Önce 1-12 kelimelerini tarayın",
     "1-12 kelimeleri tekrar taranıyor",
     "13-24 kelimeleri taranıyor",
     "Ekran Koruyucu Süresi",

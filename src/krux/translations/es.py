@@ -282,6 +282,7 @@ translation_array = [
     "Escanear Dirección",
     "Escanear Passphrase BIP39",
     "Escanear el Código QR",
+    "Escanee primero las palabras 1-12",
     "Escaneo de palabras 1-12 de nuevo",
     "Escaneo de palabras 13-24",
     "Tiempo de Espera del Protector de Pantalla",

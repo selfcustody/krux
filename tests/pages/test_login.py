@@ -62,7 +62,7 @@ def test_menu_load_from_word_numbers(m5stickv, mocker):
         + [BUTTON_ENTER]
         +
         # Word Numbers
-        [BUTTON_PAGE] * 4
+        [BUTTON_PAGE] * 3
         + [BUTTON_ENTER]
         +
         # Decimal
@@ -1415,9 +1415,10 @@ def test_load_24w_from_tiny_seed(m5stickv, mocker, mocker_printer):
     ctx = create_ctx(mocker, BTN_SEQUENCE)
     login = Login(ctx)
 
-    login.load_key_from_tiny_seed()
+    login.load_key_from_tiny_seed("Tinyseed")
 
     assert ctx.wallet.key.mnemonic == MNEMONIC
+    ctx.display.draw_hcentered_text.assert_any_call("Tinyseed")
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 

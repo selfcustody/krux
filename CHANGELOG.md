@@ -5,8 +5,12 @@ Firmware replaces secp256k1-embedded with bitcoin-core/secp256k1 v0.8.0, and emb
 
 Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ from the ones earlier versions produced for the same key and transaction. They remain valid and deterministic. ECDSA signatures are unchanged.
 
+### Features
+  - Stackbit 1248 camera scanner, for 12 and 24 words.
+
 ### Improvements
   - on-device Test Suite checks ECDSA and Schnorr signatures.
+  - Other Formats opens a scan or manual submenu for each backup plate format.
 
 ### DevOps Hardening
   - embit no longer falls back to pure Python secp256k1: tests and the simulator need `uv run poe secp256k1-build`.

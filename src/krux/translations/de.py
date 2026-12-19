@@ -282,6 +282,7 @@ translation_array = [
     "Adresse scannen",
     "Scan BIP39 Passphrase",
     "Schlüssel QR-Code Scannen",
+    "Zuerst Wörter 1-12 scannen",
     "Wörter 1-12 erneut scannen",
     "Wörter 13-24 scannen",
     "Bildschirmschonerzeit",
