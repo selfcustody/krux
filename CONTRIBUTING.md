@@ -102,8 +102,9 @@ git push --set-upstream origin <branch>
 ### Open a pull request
 
 After pushing, GitHub shows an "Open pull request" button on your fork's
-branch page. Fill in the template and open the PR against `develop`. For work
-in progress, open a Draft PR.
+branch page. Fill it with provided [template](https://github.com/selfcustody/krux/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
+during opening procedure and open the PR against `develop`. For work in progress,
+open a Draft PR.
 
 ### Peer review
 
