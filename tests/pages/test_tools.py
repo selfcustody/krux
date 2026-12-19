@@ -118,15 +118,16 @@ def test_delete_mnemonic_from_sd(m5stickv, mocker, mock_file_operations):
 
 def test_load_descriptor_adresses(m5stickv, mocker):
     from krux.pages.tools import Tools
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.input import BUTTON_ENTER
 
     BTN_SEQUENCE = [
         BUTTON_ENTER,  # Confirm intro
-        BUTTON_PAGE_PREV,  # Go to Back
-        BUTTON_ENTER,  # Leave
     ]
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
+    # no SD card, so the camera opens directly; user leaves it
+    mocker.patch.object(QRCodeCapture, "qr_capture_loop", new=lambda self: (None, None))
     tool = Tools(ctx)
     tool.descriptor_addresses()
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)

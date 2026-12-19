@@ -1,5 +1,5 @@
 # Navigate to wallet
-x2 press BUTTON_B
+press BUTTON_B
 press BUTTON_A
 
 # Customize
@@ -24,4 +24,4 @@ press BUTTON_C
 press BUTTON_A
 x3 press BUTTON_B
 press BUTTON_A
-x2 press BUTTON_C
+press BUTTON_C

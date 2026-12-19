@@ -341,7 +341,7 @@ def test_encrypt_to_qrcode_ecb_ui(m5stickv, mocker):
     from embit.networks import NETWORKS
 
     BTN_SEQUENCE = (
-        [BUTTON_PAGE] * 2  # Move to store on Encrypted QR
+        [BUTTON_PAGE]  # Move to Encrypted QR (no SD item)
         + [BUTTON_ENTER]  # Confirm Encrypted QR
         # Key is mocked here, no press needed
         + [BUTTON_ENTER]  # Yes, use fingerprint as ID
@@ -379,7 +379,7 @@ def test_encrypt_to_qrcode_cbc_ui(m5stickv, mocker):
     from embit.networks import NETWORKS
 
     BTN_SEQUENCE = (
-        [BUTTON_PAGE] * 2  # Move to store on Encrypted QR
+        [BUTTON_PAGE]  # Move to Encrypted QR (no SD item)
         + [BUTTON_ENTER]  # Confirm Encrypted QR
         + [BUTTON_ENTER]  # Confirm to add CBC cam entropy
         # Key is mocked here, no press needed
@@ -448,7 +448,7 @@ def test_encrypted_qr_code_mode_and_density(amigo, mocker):
     }
 
     BTN_SEQUENCE = (
-        [BUTTON_PAGE] * 2  # Move to store on Encrypted QR
+        [BUTTON_PAGE]  # Move to Encrypted QR (no SD item)
         + [BUTTON_ENTER]  # Confirm Encrypted QR
         # Key is mocked here, no press needed
         + [BUTTON_ENTER]  # Confirm to add CBC or GCM cam entropy
@@ -456,7 +456,7 @@ def test_encrypted_qr_code_mode_and_density(amigo, mocker):
         # QR view is mocked here, no press needed
     )
     BTN_SEQUENCE_ECB = (
-        [BUTTON_PAGE] * 2  # Move to store on Encrypted QR
+        [BUTTON_PAGE]  # Move to Encrypted QR (no SD item)
         + [BUTTON_ENTER]  # Confirm Encrypted QR
         + [BUTTON_ENTER]  # Yes, use fingerprint as ID
         # QR view is mocked here, no press needed
@@ -1939,3 +1939,17 @@ def test_encryption_key_camera_back_is_silent(m5stickv, mocker):
 
     # "Back" is not a failure - it must not flash an error
     assert_not_flashed(ctx, "Failed to load")
+
+
+def test_encrypt_menu_hides_sd_without_card(m5stickv, mocker):
+    from krux.pages import encryption_ui
+    from tests.pages import capture_menus, menu_labels, MenuCaptured
+
+    ctx = create_ctx(mocker, [])
+    page = encryption_ui.EncryptMnemonic(ctx)
+    mocker.patch.object(page, "has_sd_card", return_value=False)
+    menus = capture_menus(mocker, encryption_ui)
+
+    with pytest.raises(MenuCaptured):
+        page.encrypt_menu()
+    assert menu_labels(menus[-1]) == ["Store on Flash", "Encrypted QR Code"]

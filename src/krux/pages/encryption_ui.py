@@ -597,18 +597,12 @@ class EncryptMnemonic(Page):
     def encrypt_menu(self):
         """Menu with mnemonic encryption output options"""
 
-        encrypt_outputs_menu = [
-            (t("Store on Flash"), self.store_mnemonic_on_memory),
-            (
-                t("Store on SD Card"),
-                (
-                    None
-                    if not self.has_sd_card()
-                    else lambda: self.store_mnemonic_on_memory(True)
-                ),
-            ),
-            (t("Encrypted QR Code"), self.encrypted_qr_code),
-        ]
+        encrypt_outputs_menu = [(t("Store on Flash"), self.store_mnemonic_on_memory)]
+        if self.has_sd_card():
+            encrypt_outputs_menu.append(
+                (t("Store on SD Card"), lambda: self.store_mnemonic_on_memory(True))
+            )
+        encrypt_outputs_menu.append((t("Encrypted QR Code"), self.encrypted_qr_code))
         submenu = Menu(self.ctx, encrypt_outputs_menu)
         _, _ = submenu.run_loop()
         return MENU_CONTINUE

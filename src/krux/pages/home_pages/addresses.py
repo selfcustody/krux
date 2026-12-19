@@ -24,7 +24,6 @@ import gc
 from krux.display import BOTTOM_PROMPT_LINE
 from krux.krux_settings import t
 from krux.settings import THIN_SPACE
-from krux.qr import FORMAT_NONE
 from krux.pages import (
     Page,
     Menu,
@@ -39,7 +38,7 @@ EXPORT_ADDRESS_LIMIT = SCAN_ADDRESS_LIMIT * 100
 
 
 class Addresses(Page):
-    """UI to show and scan wallet addresses"""
+    """UI to list, export and verify wallet addresses"""
 
     def addresses_menu(self):
         """Handler for the 'address' menu item"""
@@ -50,27 +49,28 @@ class Addresses(Page):
             self.flash_error(t("Please load a wallet output descriptor"))
             return MENU_CONTINUE
 
-        submenu = Menu(
-            self.ctx,
-            [
+        items = []
+        if self.ctx.wallet.key is None:
+            items.append((t("Scan Address"), self.scan_address))
+        items += [
+            (t("Receive"), self.list_address_type),
+            (
+                t("Change"),
                 (
-                    t("Scan Address"),
-                    lambda: self._receive_change_menu(self.scan_address),
+                    None
+                    if not self.ctx.wallet.has_change_addr()
+                    else lambda: self.list_address_type(1)
                 ),
-                (
-                    t("List Addresses"),
-                    lambda: self._receive_change_menu(self.list_address_type),
-                ),
+            ),
+        ]
+        if self.has_sd_card():
+            items.append(
                 (
                     t("Export Addresses"),
-                    (
-                        None
-                        if not self.has_sd_card()
-                        else lambda: self._receive_change_menu(self.export_address)
-                    ),
-                ),
-            ],
-        )
+                    lambda: self._receive_change_menu(self.export_address),
+                )
+            )
+        submenu = Menu(self.ctx, items)
         submenu.run_loop()
         return MENU_CONTINUE
 
@@ -224,7 +224,8 @@ class Addresses(Page):
             return
 
         default_filename = "Receive" if addr_type == 0 else "Change"
-        default_filename += "-" + self.ctx.wallet.key.fingerprint_hex_str()
+        if self.ctx.wallet.key:
+            default_filename += "-" + self.ctx.wallet.key.fingerprint_hex_str()
         save_page = SaveFile(self.ctx)
         filename = save_page.set_filename(
             default_filename,
@@ -261,8 +262,9 @@ class Addresses(Page):
         except OSError:
             self.flash_text(t("SD card not detected."))
 
-    def _scan_highlight_addr(self, result_message):
-        """Case highlight address for scan"""
+    def _scan_highlight_addr(self, result_message, addr_block=0):
+        """Highlights the address in result_message, the addr_block-th group
+        of lines (groups are split by empty lines)"""
         from krux.pages.utils import Utils
 
         utils = Utils(self.ctx)
@@ -274,7 +276,7 @@ class Addresses(Page):
         addr_highlighted = False
         for i, line in enumerate(lines):
             if len(line) > 0:
-                if (count_empty == 0 and "." not in line) or count_empty == 1:
+                if count_empty == addr_block:
                     x_offset = self.ctx.display.get_center_offset_x(line)
                     highlight = utils.display_addr_highlighted(
                         y_offset, x_offset, line, i, highlight
@@ -285,40 +287,49 @@ class Addresses(Page):
                 if addr_highlighted:
                     break
 
-    def scan_address(self, addr_type=0):
-        """Handler for the 'receive' or 'change' menu item"""
+    def _find_address(self, addr, start, branches):
+        """Returns (branch, index) of addr in the next SCAN_ADDRESS_LIMIT
+        addresses of each branch, or None"""
+        for branch in branches:
+            for i, some_addr in enumerate(
+                self.ctx.wallet.obtain_addresses(
+                    start, limit=SCAN_ADDRESS_LIMIT, branch_index=branch
+                )
+            ):
+                if some_addr == addr:
+                    return branch, start + i
+        return None
+
+    def scan_address(self):
+        """Handler for the 'Scan Address' menu item, shown when no key is loaded"""
         from krux.pages.qr_capture import QRCodeCapture
         from krux.pages.encryption_ui import decrypt_kef
+        from krux.qr import FORMAT_NONE
 
-        qr_capture = QRCodeCapture(self.ctx)
-        data, qr_format = qr_capture.qr_capture_loop()
+        data, qr_format = QRCodeCapture(self.ctx).qr_capture_loop()
         if data is None:  # user left the QR scanner
             return MENU_CONTINUE
         if qr_format != FORMAT_NONE:
             self.flash_error(t("Failed to load"))
             return MENU_CONTINUE
-
         try:
             data = decrypt_kef(self.ctx, data)
-
-            # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
-            try:
-                data = data.decode()
-            except:
-                self.flash_error(t("Failed to load"))
-                return MENU_CONTINUE
         except KeyError:
             self.flash_error(t("Failed to decrypt"))
             return MENU_CONTINUE
         except ValueError:
-            # ValueError=not KEF or declined to decrypt
-            pass
+            pass  # not KEF, or declined to decrypt
+        return self.verify_address(data)
 
+    def verify_address(self, data):
+        """Shows an already loaded address and checks if it belongs to the
+        wallet, searching receive and change addresses"""
         addr = None
-        data = data.decode() if isinstance(data, bytes) else data
         try:
             from krux.wallet import parse_address
 
+            # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
+            data = data.decode() if isinstance(data, bytes) else data
             addr = parse_address(data)
         except:
             self.flash_error(t("Invalid address"))
@@ -326,53 +337,58 @@ class Addresses(Page):
 
         self.show_address(data, title=format_address(addr), quick_exit=True)
 
-        if self.ctx.wallet.is_loaded() or not self.ctx.wallet.is_multisig():
+        if not self.ctx.wallet.is_loaded() and (
+            self.ctx.wallet.is_multisig() or self.ctx.wallet.is_miniscript()
+        ):
+            self.flash_error(t("Please load a wallet output descriptor"))
+            return MENU_CONTINUE
+
+        self.ctx.display.clear()
+        if not self.prompt(
+            t("Check that address belongs to this wallet?"),
+            self.ctx.display.height() // 2,
+        ):
+            return MENU_CONTINUE
+
+        branches = (0, 1) if self.ctx.wallet.has_change_addr() else (0,)
+
+        checking_match_txt = t("Verifying…") + " " + t("%d to %d")
+        checked_no_match_txt = t("Checked %d addresses with no matches.")
+        is_valid_txt = "%s\n\n" + t("is a valid address!")
+        not_found_txt = "%s\n\n" + t("was NOT FOUND in the first %d addresses")
+
+        found = None
+        num_checked = 0
+        while found is None:
             self.ctx.display.clear()
-            if not self.prompt(
-                t("Check that address belongs to this wallet?"),
-                self.ctx.display.height() // 2,
-            ):
-                return MENU_CONTINUE
+            self.ctx.display.draw_centered_text(
+                checking_match_txt % (num_checked, num_checked + SCAN_ADDRESS_LIMIT - 1)
+            )
+            found = self._find_address(addr, num_checked, branches)
+            num_checked += SCAN_ADDRESS_LIMIT
+            gc.collect()
 
-            checking_match_txt = t("Verifying…") + " " + t("%d to %d")
-            checked_no_match_txt = t("Checked %d addresses with no matches.")
-            is_valid_txt = "%s\n\n" + t("is a valid address!")
-            not_found_txt = "%s\n\n" + t("was NOT FOUND in the first %d addresses")
-
-            found = False
-            num_checked = 0
-            while not found:
+            if found is None:
                 self.ctx.display.clear()
                 self.ctx.display.draw_centered_text(
-                    checking_match_txt
-                    % (num_checked, num_checked + SCAN_ADDRESS_LIMIT - 1)
+                    checked_no_match_txt % (num_checked * len(branches))
                 )
-                for some_addr in self.ctx.wallet.obtain_addresses(
-                    num_checked, limit=SCAN_ADDRESS_LIMIT, branch_index=addr_type
-                ):
-                    num_checked += 1
+                if not self.prompt(t("Try more?"), BOTTOM_PROMPT_LINE):
+                    break
 
-                    found = addr == some_addr
-                    if found:
-                        break
-
-                gc.collect()
-
-                if not found:
-                    self.ctx.display.clear()
-                    self.ctx.display.draw_centered_text(
-                        checked_no_match_txt % num_checked
-                    )
-                    if not self.prompt(t("Try more?"), BOTTOM_PROMPT_LINE):
-                        break
-
-            self.ctx.display.clear()
-            result_message = (
-                is_valid_txt % (str(num_checked - 1) + ".\n\n" + format_address(addr))
-                if found
-                else not_found_txt % (format_address(addr), num_checked)
+        self.ctx.display.clear()
+        if found is None:
+            result_message = not_found_txt % (
+                format_address(addr),
+                num_checked * len(branches),
             )
-            self.ctx.display.draw_centered_text(result_message)
-            self._scan_highlight_addr(result_message)
-            self.ctx.input.wait_for_button()
+        else:
+            branch, index = found
+            index_txt = (
+                (t("Change") if branch else t("Receive")) + " " + str(index) + "."
+            )
+            result_message = is_valid_txt % (index_txt + "\n\n" + format_address(addr))
+        self.ctx.display.draw_centered_text(result_message)
+        self._scan_highlight_addr(result_message, 0 if found is None else 1)
+        self.ctx.input.wait_for_button()
         return MENU_CONTINUE
