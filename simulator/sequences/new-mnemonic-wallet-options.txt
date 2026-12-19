@@ -19,6 +19,10 @@ press BUTTON_A
 press BUTTON_A
 press BUTTON_A
 
+# Skip the backup check
+press BUTTON_B
+press_amigo_only BUTTON_A
+
 screenshot new-mnemonic-wallet-summary.png
 
 # Open Wallet Options
