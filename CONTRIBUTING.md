@@ -173,8 +173,8 @@ def foo(bar, baz):
 
 ### Markdown
 
-Markdown files are linted to stay consistent across editors. Some of the
-rules enforced by CI:
+Please keep Markdown files consistent across the current documentation. CI does
+not lint them, but contributions should follow these rules to keep it readable:
 
 - the first heading should be a top-level heading;
 - keep lines compact, around 80 characters;
