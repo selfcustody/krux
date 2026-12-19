@@ -23,6 +23,7 @@ available_languages = [
     "de-DE",
     "es-MX",
     "fr-FR",
+    "it-IT",
     "ja-JP",
     "ko-KR",
     "nl-NL",
