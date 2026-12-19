@@ -196,7 +196,9 @@ When maintainers and contributors agree that `develop` is stable and has
 enough features, `develop` is merged into `main`. After further testing, a
 maintainer publishes the release.
 
-Releases include reproducible pre-built binaries for all devices shipped as a `.zip` file, with additional attestations on the GitHub assets page. Attestations include manifests and signatures for verifying the integrity of a release.
+Releases include reproducible pre-built binaries for all devices shipped as a
+`.zip` file, with additional attestations on the GitHub assets page. Attestations
+include manifests and signatures for verifying the integrity of a release.
 
 If bugs are found in a release, fixes may be backported on top of the release
 branch and published as a new minor release.
