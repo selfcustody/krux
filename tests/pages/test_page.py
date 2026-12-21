@@ -84,6 +84,26 @@ def test_prompt_m5stickv(mocker, m5stickv, mock_page_cls):
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 
+def test_prompt_long_text_stays_on_screen(mocker, m5stickv, mock_page_cls):
+    from krux.input import BUTTON_ENTER
+    from krux.display import FONT_HEIGHT, MINIMAL_PADDING
+
+    ctx = mock_context(mocker)
+    page = mock_page_cls(ctx)
+    ctx.input.wait_for_button = mocker.MagicMock(return_value=BUTTON_ENTER)
+    offset_y = 120
+
+    # Text that fits keeps its last line at offset_y
+    ctx.display.to_lines = mocker.MagicMock(return_value=["line"] * 3)
+    page.prompt("short text", offset_y)
+    assert ctx.display.draw_hcentered_text.call_args[0][1] == offset_y - 2 * FONT_HEIGHT
+
+    # Text too long to fit above offset_y starts at the top instead of above it
+    ctx.display.to_lines = mocker.MagicMock(return_value=["line"] * 12)
+    page.prompt("long text", offset_y)
+    assert ctx.display.draw_hcentered_text.call_args[0][1] == MINIMAL_PADDING
+
+
 def test_prompt_amigo(mocker, amigo, mock_page_cls):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_TOUCH
 
