@@ -361,7 +361,7 @@ translation_array = [
     "Nutzung auf eigene Gefahr.",
     "Belegt:",
     "Benutzerdaten",
-    "Wert %S außerhalb  des Bereichs: [ %s, %s]",
+    "Wert %s außerhalb  des Bereichs: [ %s, %s]",
     "Überprüfung…",
     "Version",
     "Vertikal",

@@ -110,8 +110,14 @@ def load_translations(translation_file):
     return translations
 
 
+def _extract_format_specifiers(text: str) -> list[str]:
+    """Return all %s/%d/{varname} specifiers found in text, in order."""
+    return re.findall(r"%[diouxXeEfFgGcrsa]|\{[^}]*\}", text)
+
+
 def validate_translation_files():
-    """Validates all translation files, checking for missing and unnecessary translations"""
+    """Validates all translation files, checking for missing/unnecessary translations
+    and faithful format-specifiers"""
     passed = True
     slugs = find_translation_slugs()
     translation_filenames = [
@@ -130,10 +136,22 @@ def validate_translation_files():
                 if slug not in translations or translations[slug] == "":
                     print('Missing translation for "%s"' % slug)
                     valid = False
+                    break
+
+                source_specifiers = _extract_format_specifiers(slug)
+                translation_specifiers = _extract_format_specifiers(translations[slug])
+
+                if source_specifiers != translation_specifiers:
+                    print(f"Specifier mismatch for: '{slug}'")
+                    print(f"             localized: '{translations[slug]}'")
+                    valid = False
+                    break
+
             for translation_slug in translations:
                 if translation_slug not in slugs:
                     print('Unnecessary translation for "%s"' % translation_slug)
                     valid = False
+
         if valid:
             print("OK")
         passed = passed and valid
