@@ -91,6 +91,11 @@ specification. The commit types we use are:
 - `style`: formatting, colors, icons, etc., with no functional change;
 - `test`: adding or correcting tests.
 
+Translation changes (`i18n`) use the `chore` type with the `i18n` scope, for
+example `chore(i18n): reword Min-entropy translation`. As a temporary solution,
+`refactor(i18n)` may be used for i18n refactors until a better approach is
+agreed on.
+
 ### Push to your fork
 
 ```bash
