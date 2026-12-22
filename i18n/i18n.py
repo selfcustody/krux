@@ -136,7 +136,7 @@ def validate_translation_files():
                 if slug not in translations or translations[slug] == "":
                     print('Missing translation for "%s"' % slug)
                     valid = False
-                    break
+                    continue
 
                 source_specifiers = _extract_format_specifiers(slug)
                 translation_specifiers = _extract_format_specifiers(translations[slug])
@@ -145,7 +145,6 @@ def validate_translation_files():
                     print(f"Specifier mismatch for: '{slug}'")
                     print(f"             localized: '{translations[slug]}'")
                     valid = False
-                    break
 
             for translation_slug in translations:
                 if translation_slug not in slugs:
