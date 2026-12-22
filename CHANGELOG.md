@@ -1,5 +1,11 @@
 # Changelog XX.XX.X
 
+### QR Scanning from Text Keypads
+Passphrases, encryption keys, and Tamper Check Codes can now be scanned from a
+QR key on the last symbols keypad. Scanned text returns to the keypad for review
+and editing, removing the extra Type or Scan selection screen. Creating or
+changing a Tamper Check Code remains manual.
+
 ### libsecp256k1 v0.8.0
 Firmware replaces secp256k1-embedded with bitcoin-core/secp256k1 v0.8.0, and embit's secp256k1-zkp pin moves to upstream v0.8.0 plus later merges. Together with the embit update, firmware is about 73 KB smaller on every device.
 
@@ -185,12 +191,6 @@ As of this release: I Jean Do (jdlcdl), am replacing Odudex as maintainer. Githu
 
 ### Removed Maix Bit Code
 All Maix Bit support has been removed from the source tree, including its firmware build project. Support for the device was discontinued in 25.09.0, which at the time kept the build parameters available; those are now gone too. The OV5642 sensor handling, used only by that device, was removed along with it.
-
-### QR Scanning from Text Keypads
-Passphrases, encryption keys, and Tamper Check Codes can now be scanned from a
-QR key on the last symbols keypad. Scanned text returns to the keypad for review
-and editing, removing the extra Type or Scan selection screen. Creating or
-changing a Tamper Check Code remains manual.
 
 ### Stackbit 1248 Vertical Layout
 - Added vertical layout option for Stackbit 1248 backup display/mnemonic input, allowing users to choose between Standard (horizontal) and Vertical (transposed) grid orientations.
