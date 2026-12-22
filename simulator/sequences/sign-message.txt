@@ -12,6 +12,9 @@ x2 press BUTTON_A
 qrcode message-sha256.png
 wait 0.1
 
+# Accept the raw hash warning
+press BUTTON_A
+
 screenshot sign-message-sha256-sign-prompt.png
 
 press BUTTON_A

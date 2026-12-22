@@ -101,12 +101,12 @@ uv run poe lint
 uv run poe test
 ```
 
-Before the first run, build the `libsecp256k1` that the `embit` submodule pins (needs `gcc` and `make`):
+Before the first run, and again after every `embit` submodule update, build the `libsecp256k1` that the `embit` submodule pins (needs `gcc` and `make`):
 ```bash
 uv run poe secp256k1-build
 ```
 
-Without it `embit` falls back to its pure Python EC implementation, which is slower and does not always match the C library the firmware runs, so some signature paths get exercised differently than on device. CI builds it and fails if the fallback is in use. To check your own setup:
+`embit` has no pure Python fallback: without a `libsecp256k1` it can load, importing it fails, so neither the tests nor the simulator run. To check that your setup loads the library built above, and not another one found on your system:
 ```bash
 uv run poe secp256k1-check
 ```
@@ -147,6 +147,11 @@ uv sync --frozen --extra simulator
 
 # To install all extras, use:
 uv sync --frozen --all-extras
+```
+
+The simulator also needs `libsecp256k1`. If you have not built it yet, see [Run tests with coverage](#run-tests-with-coverage):
+```bash
+uv run poe secp256k1-build
 ```
 
 Run the simulator:
