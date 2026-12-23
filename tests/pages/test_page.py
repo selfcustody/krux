@@ -869,3 +869,35 @@ def test_has_sd_card_handles_errors_and_propagates_signals(
     mocker.patch("krux.pages.SDHandler", side_effect=KeyboardInterrupt)
     with pytest.raises(KeyboardInterrupt):
         page.has_sd_card()
+
+
+def test_keypad_scan_restores_touch_regions(mocker, amigo):
+    from krux.input import BUTTON_TOUCH, SWIPE_RIGHT
+    from krux.pages import Page
+    from krux.pages.keypads import Keypad
+
+    keysets = ["a" * 26, "b" * 23]
+    layout_ctx = create_ctx(mocker, [])
+    pad = Keypad(layout_ctx, keysets, has_scan_key=True)
+    pad.next_keyset()
+    ctx = create_ctx(
+        mocker,
+        [SWIPE_RIGHT, BUTTON_TOUCH, BUTTON_TOUCH],
+        touch_seq=[pad.scan_index, pad.go_index],
+    )
+    page = Page(ctx)
+    page.prompt = mocker.MagicMock(return_value=True)
+
+    def scan():
+        # the Overwrite? prompt and the scanner replace the touch map
+        ctx.input.touch.set_regions.reset_mock()
+        return "scanned"
+
+    result = page.capture_from_keypad(
+        "test", keysets, starting_buffer="typed", scan_fn=scan
+    )
+
+    assert result == "scanned"
+    ctx.input.touch.set_regions.assert_called_with(
+        pad.layout.x_keypad_map, pad.layout.y_keypad_map
+    )

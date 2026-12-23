@@ -1140,3 +1140,66 @@ def test_change_policy_from_p2sh_multisig(m5stickv, mocker, tdata):
         # Changing the passphrase rebuilds the key from the account index
         key = Key(mnemonic, policy_type, network, "", account, script_type)
         assert key.derivation == expected_derivation
+
+
+def test_passphrase_not_confirmed_returns_to_keypad_with_it(m5stickv, mocker, tdata):
+    from krux.pages.wallet_settings import PassphraseEditor
+    from krux.pages import (
+        ESC_KEY,
+        LETTERS,
+        UPPERCASE_LETTERS,
+        NUM_SPECIAL_1,
+        NUM_SPECIAL_2,
+    )
+
+    ctx = create_ctx(mocker, None)
+    passphrase_editor = PassphraseEditor(ctx)
+    passphrase_editor.capture_from_keypad = mocker.MagicMock(
+        side_effect=["abc", ESC_KEY]
+    )
+    passphrase_editor.prompt = mocker.MagicMock(return_value=False)
+
+    assert passphrase_editor.load_passphrase_menu(tdata.SIGNING_MNEMONIC) is None
+    passphrase_editor.capture_from_keypad.assert_called_with(
+        "Passphrase",
+        [LETTERS, UPPERCASE_LETTERS, NUM_SPECIAL_1, NUM_SPECIAL_2],
+        starting_buffer="abc",
+        scan_fn=passphrase_editor._load_qr_passphrase,
+    )
+
+
+def test_passphrase_keypad_offers_qr_scan(m5stickv, mocker):
+    from krux.pages.wallet_settings import PassphraseEditor
+    from krux.pages import LETTERS, UPPERCASE_LETTERS, NUM_SPECIAL_1, NUM_SPECIAL_2
+
+    ctx = create_ctx(mocker, None)
+    passphrase_editor = PassphraseEditor(ctx)
+    passphrase_editor.capture_from_keypad = mocker.MagicMock(return_value="abc")
+
+    assert passphrase_editor._load_passphrase() == "abc"
+    passphrase_editor.capture_from_keypad.assert_called_once_with(
+        "Passphrase",
+        [LETTERS, UPPERCASE_LETTERS, NUM_SPECIAL_1, NUM_SPECIAL_2],
+        starting_buffer="",
+        scan_fn=passphrase_editor._load_qr_passphrase,
+    )
+
+
+def test_qr_passphrase_rejects_ur(m5stickv, mocker):
+    from krux.pages.wallet_settings import PassphraseEditor
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.qr import FORMAT_UR
+    from uUR import UR
+
+    ctx = create_ctx(mocker, None)
+    passphrase_editor = PassphraseEditor(ctx)
+    mocker.patch.object(
+        QRCodeCapture,
+        "qr_capture_loop",
+        new=lambda self: (UR("crypto-bip39", bytearray(b"\x00")), FORMAT_UR),
+    )
+
+    assert passphrase_editor._load_qr_passphrase() is None
+    ctx.display.flash_text.assert_called_once_with(
+        "Failed to load", 248, 2000, highlight_prefix=""
+    )
