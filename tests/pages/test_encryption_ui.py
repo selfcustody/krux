@@ -1999,3 +1999,43 @@ def test_encryption_key_camera_back_is_silent(m5stickv, mocker):
 
     # "Back" is not a failure - it must not flash an error
     assert_not_flashed(ctx, "Failed to load")
+
+
+def test_encryption_key_left_after_failed_key_qr(m5stickv, mocker):
+    from krux.pages import ESC_KEY
+    from krux.pages.encryption_ui import EncryptionKey
+
+    def leave_after_scans(count):
+        def keypad(*_, scan_fn, **__):
+            for _ in range(count):
+                scan_fn()
+            return ESC_KEY
+
+        return keypad
+
+    def new_page(scans, decrypt_results):
+        page = EncryptionKey(create_ctx(mocker, []))
+        mocker.patch.object(page, "load_qr_encryption_key", side_effect=scans)
+        mocker.patch.object(
+            page, "capture_from_keypad", side_effect=leave_after_scans(len(scans))
+        )
+        mocker.patch(
+            "krux.pages.encryption_ui.decrypt_kef",
+            side_effect=decrypt_results + [ValueError("Not decrypted")],
+        )
+        return page
+
+    failed = KeyError("Failed to decrypt")
+
+    with pytest.raises(KeyError, match="Failed to decrypt"):
+        new_page([b"kef"], [failed]).encryption_key()
+
+    # leaving the scanner afterwards doesn't hide the failure
+    with pytest.raises(KeyError, match="Failed to decrypt"):
+        new_page([b"kef", None], [failed]).encryption_key()
+
+    # a key QR that decrypts clears it
+    assert new_page([b"kef", b"kef"], [failed, b"key"]).encryption_key() is None
+
+    # nothing to protect when creating
+    assert new_page([b"kef"], [failed]).encryption_key(creating=True) is None

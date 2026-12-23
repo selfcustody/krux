@@ -629,11 +629,11 @@ def test_load_camera_kef_error_after_key_says_failed_to_decrypt(
 
 def test_load_camera_wrong_encrypted_key_says_failed_to_decrypt(mocker, m5stickv):
     from krux import kef
-    from krux.pages import Menu
     from krux.pages.login import Login
     from krux.input import BUTTON_ENTER
+    from krux.pages.encryption_ui import EncryptionKey
     from krux.pages.qr_capture import QRCodeCapture
-    from krux.pages import MENU_CONTINUE
+    from krux.pages import ESC_KEY, MENU_CONTINUE
 
     # 12 words encrypted with "k3y" in AES-ECB mode, the length of a 24 word
     # Compact SeedQR, the raw data Login would load
@@ -647,11 +647,20 @@ def test_load_camera_wrong_encrypted_key_says_failed_to_decrypt(mocker, m5stickv
     encrypted_key = kef.wrap(
         b"key", 0, 10000, kef.Cipher(b"right", b"key", 10000).encrypt(b"k3y", 0)
     )
-    mocker.patch.object(
-        QRCodeCapture, "qr_capture_loop", new=lambda self: (envelope, 0)
+    scan = mocker.patch.object(
+        QRCodeCapture,
+        "qr_capture_loop",
+        side_effect=[(envelope, 0), (encrypted_key, 0)],
     )
-    mocker.patch.object(
-        Menu, "run_loop", side_effect=[(1, encrypted_key), (0, "wrong")]
+
+    def scan_then_leave(*_, scan_fn, **__):
+        # the key QR asks for its own key, which is typed wrong
+        keypad.side_effect = ["wrong"]
+        assert scan_fn() is None
+        return ESC_KEY
+
+    keypad = mocker.patch.object(
+        EncryptionKey, "capture_from_keypad", side_effect=scan_then_leave
     )
 
     ctx = create_ctx(mocker, [BUTTON_ENTER] * 12)  # yes to every prompt
@@ -661,6 +670,8 @@ def test_load_camera_wrong_encrypted_key_says_failed_to_decrypt(mocker, m5stickv
         "Failed to decrypt", 248, 2000, highlight_prefix=""
     )
     assert ctx.wallet is None
+    assert scan.call_count == 2
+    assert keypad.call_count == 2
 
 
 ############### load words from text tests

@@ -423,6 +423,7 @@ class EncryptionKey(Page):
     def __init__(self, ctx):
         super().__init__(ctx, None)
         self.ctx = ctx
+        self.qr_key_failed = False
 
     def key_strength(self, key_string):
         """Check the strength of a key."""
@@ -496,6 +497,10 @@ class EncryptionKey(Page):
         while True:
             if key in (None, "", b"", ESC_KEY, MENU_CONTINUE):
                 # user cancelled the keypad or left the QR scanner
+                if self.qr_key_failed and not creating:
+                    # same as a typed KEF key that fails to decrypt, None would
+                    # let callers use the still encrypted data
+                    raise KeyError("Failed to decrypt")
                 return None
 
             self.ctx.display.clear()
@@ -552,11 +557,13 @@ class EncryptionKey(Page):
 
         try:
             decrypted = self._decode_key(decrypt_kef(self.ctx, key))
+            self.qr_key_failed = False
             if isinstance(decrypted, str):
                 return decrypted
             self.flash_error(t("Failed to load"))
             return None
         except KeyError:
+            self.qr_key_failed = True
             self.flash_error(t("Failed to decrypt"))
             return None
         except ValueError:
