@@ -103,8 +103,9 @@ git push --set-upstream origin <branch>
 ### Open a pull request
 
 After pushing, GitHub shows an "Open pull request" button on your fork's
-branch page. Fill in the template and open the PR against `develop`. For work
-in progress, open a Draft PR.
+branch page. Fill it with provided [template](https://github.com/selfcustody/krux/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
+during opening procedure and open the PR against `develop`. For work in progress,
+open a Draft PR.
 
 ### Peer review
 
@@ -173,8 +174,8 @@ def foo(bar, baz):
 
 ### Markdown
 
-Markdown files are linted to stay consistent across editors. Some of the
-rules enforced by CI:
+Please keep Markdown files consistent across the current documentation. CI does
+not lint them, but contributions should follow these rules to keep it readable:
 
 - the first heading should be a top-level heading;
 - keep lines compact, around 80 characters;
@@ -196,7 +197,9 @@ When maintainers and contributors agree that `develop` is stable and has
 enough features, `develop` is merged into `main`. After further testing, a
 maintainer publishes the release.
 
-Releases include reproducible pre-built binaries for all devices shipped as a `.zip` file, with additional attestations on the GitHub assets page. Attestations include manifests and signatures for verifying the integrity of a release.
+Releases include reproducible pre-built binaries for all devices shipped as a
+`.zip` file, with additional attestations on the GitHub assets page. Attestations
+include manifests and signatures for verifying the integrity of a release.
 
 If bugs are found in a release, fixes may be backported on top of the release
 branch and published as a new minor release.
