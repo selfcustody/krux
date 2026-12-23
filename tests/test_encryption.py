@@ -890,3 +890,86 @@ def test_store_flash_read_non_dict_json_raises_and_preserves(m5stickv, mocker):
     # file opened for read only; never opened for write (no truncation)
     assert open_mock.call_count == 1
     write_handle().write.assert_not_called()
+
+
+# RuntimeError is not an OSError, so these fail if the save handler is narrowed.
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("card is read-only"), RuntimeError("write failed")],
+)
+def test_store_sd_write_failure_returns_false(
+    m5stickv, mocker, mock_file_operations, failure
+):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    with patch("krux.sd_card.open", new=mocker.mock_open(read_data="{}")) as m:
+        m().write.side_effect = failure
+        success = storage.store_encrypted_kef(
+            "KEFecbID", KEF_ENVELOPE_ECB, sd_card=True
+        )
+    assert success is False
+
+
+def test_store_sd_pads_contents_to_original_length(
+    m5stickv, mocker, mock_file_operations
+):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    # padded file left after a shorter store, e.g. a deleted mnemonic
+    padding = " " * 150
+    existing = "{}" + padding
+    with patch("krux.sd_card.open", new=mocker.mock_open(read_data=existing)) as m:
+        success = storage.store_encrypted_kef(
+            "KEFecbID", KEF_ENVELOPE_ECB, sd_card=True
+        )
+    assert success is True
+    padding_size = len(existing) - len(KEF_ECBENTROPY_ONLY_JSON)
+    m().write.assert_called_once_with(KEF_ECBENTROPY_ONLY_JSON + " " * padding_size)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("flash is full"), RuntimeError("write failed")],
+)
+def test_store_flash_write_failure_returns_false(m5stickv, mocker, failure):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data="{}")):
+        storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    read_handle = mocker.mock_open(read_data="{}")
+    write_handle = mocker.mock_open()
+    write_handle().write.side_effect = failure
+    mocker.patch(
+        "krux.encryption.open",
+        side_effect=[read_handle.return_value, write_handle.return_value],
+    )
+    success = storage.store_encrypted_kef("KEFecbID", KEF_ENVELOPE_ECB, sd_card=False)
+    assert success is False
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("cannot open"), RuntimeError("cannot open")],
+)
+def test_store_flash_open_for_write_failure_returns_false(m5stickv, mocker, failure):
+    from krux.krux_settings import Settings
+    from krux.encryption import MnemonicStorage
+
+    with patch("krux.encryption.open", new=mocker.mock_open(read_data="{}")):
+        storage = MnemonicStorage()
+    Settings().encryption.version = "AES-ECB"
+    read_handle = mocker.mock_open(read_data="{}")
+    mocker.patch(
+        "krux.encryption.open",
+        side_effect=[read_handle.return_value, failure],
+    )
+    success = storage.store_encrypted_kef("KEFecbID", KEF_ENVELOPE_ECB, sd_card=False)
+    assert success is False
