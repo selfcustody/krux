@@ -196,6 +196,7 @@ translation_array = [
     "Moyen",
     "Message",
     "Message\u2009:",
+    "Entropie minimale :",
     "Miniscript",
     "Refléter coordonnées X",
     "Fichier de signature manquant",

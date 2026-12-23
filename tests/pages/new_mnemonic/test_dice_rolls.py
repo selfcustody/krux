@@ -503,3 +503,45 @@ def test_stats_for_nerds(amigo, mocker):
 
     # Assert stats for nerds was called
     dice_entropy.stats_for_nerds.assert_called_once()
+    # Both measures are shown below the graph
+    texts = [call.args[0] for call in ctx.display.draw_hcentered_text.call_args_list]
+    assert any(t.startswith("Shannon's entropy: ") for t in texts)
+    assert any(t.startswith("Min-entropy: ") for t in texts)
+
+
+def test_min_entropy_sum(amigo, mocker):
+    from krux.pages.new_mnemonic.dice_rolls import DiceEntropy
+
+    dice_entropy = DiceEntropy(create_ctx(mocker, None))
+    # Even distribution: min-entropy equals log2(6)
+    assert round(dice_entropy.min_entropy_sum([5] * 6, 30), 3) == 2.585
+    # Most frequent face rolled 12 out of 50 times: -log2(12/50)
+    assert round(dice_entropy.min_entropy_sum([4, 9, 7, 10, 12, 8], 50), 3) == 2.059
+    # Always the same face: no entropy
+    assert dice_entropy.min_entropy_sum([10, 0, 0, 0, 0, 0], 10) == 0
+
+
+def test_stats_for_nerds_minimal_display(m5stickv, mocker):
+    from krux.pages.new_mnemonic.dice_rolls import DiceEntropy
+    from krux.input import BUTTON_ENTER
+
+    ctx = create_ctx(mocker, [BUTTON_ENTER])
+    dice_entropy = DiceEntropy(ctx)
+    dice_entropy.rolls = [str(i % 6 + 1) for i in range(12)]
+    dice_entropy.stats_for_nerds()
+
+    texts = [call.args[0] for call in ctx.display.draw_hcentered_text.call_args_list]
+    # Small screens only have room for Shannon's entropy
+    assert any(t.startswith("Shannon's entropy: ") for t in texts)
+    assert not any(t.startswith("Min-entropy: ") for t in texts)
+
+
+def test_low_min_entropy_does_not_block(amigo, mocker):
+    """A biased roll sequence has a low min-entropy but is only gated by Shannon's"""
+    from krux.pages.new_mnemonic.dice_rolls import DiceEntropy
+
+    dice_entropy = DiceEntropy(create_ctx(mocker, None))
+    dice_entropy.rolls = ["1"] * 12 + [str(i % 6 + 1) for i in range(38)]
+    shannon_bits = dice_entropy.calculate_entropy()
+    min_bits = int(dice_entropy.min_entropy_sum(dice_entropy.roll_counts, 50) * 50)
+    assert min_bits < shannon_bits

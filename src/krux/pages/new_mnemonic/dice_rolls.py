@@ -80,6 +80,13 @@ class DiceEntropy(Page):
             unit_entropy -= probability * (probability and math.log2(probability))
         return unit_entropy
 
+    def min_entropy_sum(self, distribution, sample_size):
+        """Calculates min-entropy (H_min = -log2(p_max)) of a given distribution"""
+        import math
+
+        p_max = max(distribution) / sample_size
+        return -math.log2(p_max)
+
     def calculate_entropy(self):
         """Calculates Shannon's entropy of a given list"""
 
@@ -130,6 +137,8 @@ class DiceEntropy(Page):
         This method provides a deeper insight into the entropy collection process by showing:
         1. Distribution of dice rolls as a bar graph.
         2. The calculated Shannon's entropy in bits.
+        3. The calculated min-entropy in bits (informational only, it never blocks
+           the mnemonic generation). Omitted on minimal displays for lack of room.
         It's intended for users interested in the quality and distribution of their entropy source.
         """
         self.ctx.display.clear()
@@ -137,6 +146,10 @@ class DiceEntropy(Page):
             t("Rolls distribution:"), FONT_HEIGHT, theme.highlight_color
         )
         shannon_entropy = self.calculate_entropy()
+        total_rolls = len(self.rolls) or 1  # Prevent division by zero
+        min_entropy = int(
+            self.min_entropy_sum(self.roll_counts, total_rolls) * total_rolls
+        )
         max_count = max(self.roll_counts) or 1  # Prevent division by zero
 
         # Calculate scale factor based on display height and BAR_GRAPH_SIZE percentage
@@ -169,6 +182,12 @@ class DiceEntropy(Page):
             t("Shannon's entropy:") + " " + str(shannon_entropy) + suffix,
             offset_y + FONT_HEIGHT,
         )
+        # Small screens only have room for one line
+        if not kboard.has_minimal_display:
+            self.ctx.display.draw_hcentered_text(
+                t("Min-entropy:") + " " + str(min_entropy) + suffix,
+                offset_y + 2 * FONT_HEIGHT,
+            )
 
         self.ctx.input.wait_for_button()
 
