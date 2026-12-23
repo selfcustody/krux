@@ -74,20 +74,7 @@ class Wallet:
                     "tr(%s/<0;1>/*)" % self.key.key_expression()
                 )
             self.label = t("Single-sig")
-            self.policy = {"type": self.get_scriptpubkey_type()}
-
-    def get_scriptpubkey_type(self):
-        """Returns the scriptpubkey type of the wallet descriptor"""
-        # Determine if P2SH, P2SH_P2WPKH or P2SH-P2WSH
-        # This is a workaround for embit while it not
-        # provides this directly
-        _type = self.descriptor.scriptpubkey_type()
-        if _type == P2SH:
-            if self.descriptor.wpkh:
-                _type = P2SH_P2WPKH
-            if self.descriptor.wsh:
-                _type = P2SH_P2WSH
-        return _type
+            self.policy = {"type": self.descriptor.scriptpubkey_type()}
 
     def which_network(self):
         """Returns network (NETWORKS.keys()) using current wallet key, else from descriptor"""
@@ -151,11 +138,7 @@ class Wallet:
         if descriptor_is_singlesig or (
             not descriptor.key and len(descriptor.keys) == 1
         ):
-            script_type = descriptor.scriptpubkey_type()
-            # Check for nested segwit (sh(wpkh(...)))
-            if script_type == P2SH and descriptor.wpkh:
-                script_type = P2SH_P2WPKH
-            return TYPE_SINGLESIG, script_type
+            return TYPE_SINGLESIG, descriptor.scriptpubkey_type()
 
         raise ValueError("Unable to determine descriptor policy type")
 
@@ -253,7 +236,7 @@ class Wallet:
         if self.descriptor.key and not self.descriptor.taptree:
             if not self.label:
                 self.label = t("Single-sig")
-            self.policy = {"type": self.get_scriptpubkey_type()}
+            self.policy = {"type": self.descriptor.scriptpubkey_type()}
         elif self.descriptor.is_basic_multisig:
             m = int(str(self.descriptor.miniscript.args[0]))
             n = len(self.descriptor.keys)
@@ -268,7 +251,7 @@ class Wallet:
                 self.label = t("%d of %d multisig") % (m, n)
 
             self.policy = {
-                "type": self.get_scriptpubkey_type(),
+                "type": self.descriptor.scriptpubkey_type(),
                 "m": m,
                 "n": n,
                 "cosigners": cosigners,
