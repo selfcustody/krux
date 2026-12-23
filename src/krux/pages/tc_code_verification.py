@@ -87,6 +87,8 @@ class TCCodeVerification(Page):
 
         qr_capture = QRCodeCapture(self.ctx)
         data, _ = qr_capture.qr_capture_loop()
+        if data is None:  # user left the QR scanner
+            return None
         tc_code = self._sanitize_qr_tc_code(data)
         if tc_code is None:
             self.flash_error(t("Failed to load"))
@@ -98,12 +100,12 @@ class TCCodeVerification(Page):
         if isinstance(tc_code, bytes):
             try:
                 tc_code = tc_code.decode()
-            except (UnicodeError, TypeError):
+            except UnicodeError:
                 return None
         if not isinstance(tc_code, str):
             return None
 
-        if not tc_code or "\n" in tc_code or "\r" in tc_code:
+        if not tc_code:
             return None
 
         allowed_chars = NUM_SPECIAL_1 + LETTERS + UPPERCASE_LETTERS + NUM_SPECIAL_2

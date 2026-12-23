@@ -155,10 +155,11 @@ def test_load_qr_tc_code(amigo, mocker):
     mocker.patch.object(
         QRCodeCapture,
         "qr_capture_loop",
-        side_effect=[(" qr-code ", None), ("first\nsecond", None)],
+        side_effect=[(" qr-code ", None), ("first\nsecond", None), (None, None)],
     )
 
     assert tc_verifier._load_qr_tc_code() == " qr-code "
+    assert tc_verifier._load_qr_tc_code() is None
     assert tc_verifier._load_qr_tc_code() is None
     tc_verifier.ctx.display.flash_text.assert_called_once_with(
         "Failed to load", 248, 2000, highlight_prefix=""
