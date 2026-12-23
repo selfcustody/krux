@@ -32,9 +32,39 @@ def create_ctx(mocker, btn_seq, wallet=None, printer=None, touch_seq=None):
     return ctx
 
 
-def assert_not_flashed(ctx, text):
-    """Asserts `text` was never flashed on the mocked display"""
-    assert not any(
+def flashed(ctx, text):
+    """True if `text` was flashed on the mocked display"""
+    return any(
         call.args and call.args[0] == text
         for call in ctx.display.flash_text.call_args_list
-    ), ("unexpected flash: %s" % text)
+    )
+
+
+def assert_not_flashed(ctx, text):
+    """Asserts `text` was never flashed on the mocked display"""
+    assert not flashed(ctx, text), "unexpected flash: %s" % text
+
+
+class MenuCaptured(Exception):
+    """Raised by capture_menus once the wanted menu is built"""
+
+
+def capture_menus(mocker, module, stop_at=1):
+    """Patches module.Menu to record each menu's items, and raises
+    MenuCaptured when the stop_at-th menu is built"""
+    real_menu = module.Menu
+    built = []
+
+    def _menu(ctx, items, *args, **kwargs):
+        built.append(items)
+        if len(built) == stop_at:
+            raise MenuCaptured
+        return real_menu(ctx, items, *args, **kwargs)
+
+    mocker.patch.object(module, "Menu", side_effect=_menu)
+    return built
+
+
+def menu_labels(items):
+    """Labels of a menu's items"""
+    return [item[0] for item in items]

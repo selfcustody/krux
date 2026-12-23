@@ -323,7 +323,11 @@ class WalletDescriptor(Page):
         if loaded is None:  # user chose Back, or the load already reported itself
             return MENU_CONTINUE
         wallet_data, qr_format, persisted = loaded
+        return self.load_wallet(wallet_data, qr_format, persisted)
 
+    def load_wallet(self, wallet_data, qr_format, persisted):
+        """Loads an already read wallet output descriptor: parses it, shows it
+        and asks for confirmation"""
         # Attempt to load the wallet with exception handling
         wallet, wallet_load_exception = self._attempt_wallet_load(
             wallet_data, qr_format, persisted
