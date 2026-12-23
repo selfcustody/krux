@@ -1,5 +1,12 @@
 # Changelog XX.XX.X
 
+### QR Scanning from Text Keypads
+Passphrases, encryption keys, and Tamper Check Codes can now be scanned from a
+QR key on the last symbols keypad. Scanned text returns to the keypad for review
+and editing, removing the extra Type or Scan selection screen. Creating or
+changing a Tamper Check Code remains manual. Encryption key QR codes that aren't
+text are no longer accepted.
+
 ### libsecp256k1 v0.8.0
 Firmware replaces secp256k1-embedded with bitcoin-core/secp256k1 v0.8.0, and embit's secp256k1-zkp pin moves to upstream v0.8.0 plus later merges. Together with the embit update, firmware is about 73 KB smaller on every device.
 
