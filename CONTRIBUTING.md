@@ -82,13 +82,14 @@ Follow these
 specification. The commit types we use are:
 
 - `chore`: maintenance tasks (mostly lint and format);
+- `chore(i18n)`: addition or fix of locale strings;
 - `ci`: continuous integration (generally `.github/**` files);
 - `docs`: documentation changes (`*.md` files);
 - `feat`: new feature (`src/**`; tests and docs should accompany it);
 - `fix`: bug fix (use `!` for breaking changes; tests and docs should
   accompany it);
-- `i18n`: addition or fix of locale strings;
 - `refactor`: change that neither fixes a bug nor adds a feature;
+- `refactor(i18n)`: refactoring of locale strings (temporary solution);
 - `style`: formatting, colors, icons, etc., with no functional change;
 - `test`: adding or correcting tests.
 
