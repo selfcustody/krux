@@ -282,6 +282,7 @@ translation_array = [
     "Adres scannen",
     "BIP39 Wachtwoord Scannen",
     "QR Code Sleutel Scannen",
+    "Scan eerst woorden 1 t/m 12",
     "Woorden 1 t/m 12 opnieuw scannen",
     "Woorden 13 t/m 24 scannen",
     "Schermbeveiligingstijd",

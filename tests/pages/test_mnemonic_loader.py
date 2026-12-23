@@ -55,59 +55,70 @@ def test_other_formats_menu_routes_existing_handlers(m5stickv, mocker):
     ctx = create_ctx(mocker, [])
     login = Login(ctx)
     menu = mocker.patch("krux.pages.mnemonic_loader.Menu")
-    menu.return_value.back_index = 6
-    menu.return_value.run_loop.return_value = (6, MENU_CONTINUE)
+    menu.return_value.back_index = 5
+    menu.return_value.run_loop.return_value = (5, MENU_CONTINUE)
     mocker.patch.object(
         login,
         "load_key_from_tiny_seed_image",
         side_effect=lambda grid_type: "scan " + grid_type,
     )
-    mocker.patch.object(login, "load_key_from_tiny_seed", return_value="bits")
+    mocker.patch.object(
+        login,
+        "load_key_from_tiny_seed",
+        side_effect=lambda grid_type: "manual " + grid_type,
+    )
     mocker.patch.object(login, "pre_load_key_from_digits", return_value="numbers")
-    mocker.patch.object(login, "load_key_from_1248", return_value="stackbit")
+    mocker.patch.object(login, "load_key_from_1248", return_value="manual stackbit")
+    mocker.patch.object(login, "load_key_from_1248_scan", return_value="scan stackbit")
+    mocker.patch.object(
+        login, "_scan_or_manual", side_effect=lambda scan, manual: (scan(), manual())
+    )
 
     login.load_other_formats()
 
     items = menu.call_args.args[1]
     assert [label for label, _ in items] == [
-        "Tinyseed (scan)",
-        "Binary Grid (manual)",
-        "OneKey KeyTag (scan)",
-        "Binary Grid (scan)",
+        "Tinyseed",
+        "Binary Grid",
+        "OneKey KeyTag",
         "Word Numbers",
         "Stackbit 1248",
     ]
     assert [handler() for _, handler in items] == [
-        "scan Tinyseed",
-        "bits",
-        "scan OneKey KeyTag",
-        "scan Binary Grid",
+        ("scan Tinyseed", "manual Tinyseed"),
+        ("scan Binary Grid", "manual Binary Grid"),
+        ("scan OneKey KeyTag", "manual OneKey KeyTag"),
         "numbers",
-        "stackbit",
+        ("scan stackbit", "manual stackbit"),
     ]
 
 
-def test_other_formats_translates_input_methods(m5stickv, mocker):
+def test_other_formats_labels_are_translated(m5stickv, mocker):
+    from krux.input import BUTTON_ENTER
     from krux.krux_settings import locale_control
     from krux.pages import MENU_CONTINUE
     from krux.pages.login import Login
 
-    locale_control.load_locale("pt-BR")
-    ctx = create_ctx(mocker, [])
+    locale_control.load_locale("fr-FR")
+    ctx = create_ctx(mocker, [BUTTON_ENTER])
     login = Login(ctx)
     menu = mocker.patch("krux.pages.mnemonic_loader.Menu")
-    menu.return_value.back_index = 6
-    menu.return_value.run_loop.return_value = (6, MENU_CONTINUE)
+    menu.return_value.back_index = 2
+    menu.return_value.run_loop.return_value = (2, MENU_CONTINUE)
 
     login.load_other_formats()
+    assert menu.call_args.args[1][1][0] == "Grille binaire"
 
-    items = menu.call_args.args[1]
-    assert [label for label, _ in items[:4]] == [
-        "Tinyseed (escanear)",
-        "Grade binária (manual)",
-        "OneKey KeyTag (escanear)",
-        "Grade binária (escanear)",
-    ]
+    assert login._scan_or_manual("scan", "manual") == MENU_CONTINUE
+    menu.assert_called_with(ctx, [("scanner", "scan"), ("manuel", "manual")])
+
+    menu.return_value.run_loop.return_value = (0, "loaded")
+    assert login._scan_or_manual("scan", "manual") == "loaded"
+
+    tiny_seed = mocker.patch("krux.pages.tiny_seed.TinySeed")
+    tiny_seed.return_value.enter_tiny_seed.return_value = None
+    assert login.load_key_from_tiny_seed() == MENU_CONTINUE
+    tiny_seed.assert_called_once_with(ctx, label="Grille binaire")
 
 
 @pytest.mark.parametrize(
@@ -148,6 +159,8 @@ def test_cancel_specialist_format_returns_through_both_menus(m5stickv, mocker):
         [BUTTON_PAGE] * 3
         + [BUTTON_ENTER]  # Other Formats
         + [BUTTON_ENTER]  # Tinyseed
+        + [BUTTON_ENTER]  # scan
+        + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # Back from Tinyseed
         + [BUTTON_PAGE_PREV, BUTTON_ENTER]  # Back from Other Formats
         + [BUTTON_PAGE, BUTTON_ENTER]  # Back from Load Mnemonic
     )
