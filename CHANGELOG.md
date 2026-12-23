@@ -8,6 +8,9 @@ Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ f
 ### Improvements
   - on-device Test Suite checks ECDSA and Schnorr signatures.
 
+### Bug Fixes and Hardening
+  - long prompt text no longer starts above the screen (e.g. Tamper Check Code prompt in some languages on M5StickV).
+
 ### DevOps Hardening
   - embit no longer falls back to pure Python secp256k1: tests and the simulator need `uv run poe secp256k1-build`.
 

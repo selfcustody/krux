@@ -449,6 +449,7 @@ class Page:
         """Prompts user to answer Yes or No"""
         lines = self.ctx.display.to_lines(text)
         offset_y -= (len(lines) - 1) * FONT_HEIGHT
+        offset_y = max(offset_y, MINIMAL_PADDING)
         self.ctx.display.draw_hcentered_text(
             text,
             offset_y,

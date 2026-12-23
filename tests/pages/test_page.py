@@ -84,6 +84,53 @@ def test_prompt_m5stickv(mocker, m5stickv, mock_page_cls):
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 
+def test_prompt_long_text_stays_on_screen(mocker, m5stickv, mock_page_cls):
+    from krux.input import BUTTON_ENTER
+    from krux.display import FONT_HEIGHT, MINIMAL_PADDING
+
+    ctx = mock_context(mocker)
+    page = mock_page_cls(ctx)
+    ctx.input.wait_for_button = mocker.MagicMock(return_value=BUTTON_ENTER)
+    offset_y = 120
+
+    # Text that fits keeps its last line at offset_y
+    ctx.display.to_lines = mocker.MagicMock(return_value=["line"] * 3)
+    page.prompt("short text", offset_y)
+    ctx.display.draw_hcentered_text.assert_called_once_with(
+        "short text",
+        offset_y - 2 * FONT_HEIGHT,
+        mocker.ANY,
+        mocker.ANY,
+        highlight_prefix="",
+    )
+
+    # Text too long to fit above offset_y starts at the top instead of above it
+    ctx.display.to_lines = mocker.MagicMock(return_value=["line"] * 12)
+    page.prompt("long text", offset_y)
+    ctx.display.draw_hcentered_text.assert_called_with(
+        "long text", MINIMAL_PADDING, mocker.ANY, mocker.ANY, highlight_prefix=""
+    )
+
+
+def test_prompt_long_text_yes_no_below_text_amigo(mocker, amigo, mock_page_cls):
+    from krux.input import BUTTON_ENTER
+    from krux.display import FONT_HEIGHT, MINIMAL_PADDING
+
+    ctx = mock_context(mocker)
+    page = mock_page_cls(ctx)
+    ctx.input.wait_for_button = mocker.MagicMock(return_value=BUTTON_ENTER)
+    lines = 12
+    ctx.display.to_lines = mocker.MagicMock(return_value=["line"] * lines)
+
+    page.prompt("long text", 120)
+
+    # Yes/No go right below the text, which now starts at the top
+    yes_no_y = MINIMAL_PADDING + (lines + 1) * FONT_HEIGHT
+    assert ctx.display.draw_string.call_count == 2
+    for call in ctx.display.draw_string.call_args_list:
+        assert call.args[1] == yes_no_y
+
+
 def test_prompt_amigo(mocker, amigo, mock_page_cls):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_TOUCH
 
