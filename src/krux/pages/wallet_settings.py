@@ -147,10 +147,9 @@ class PassphraseEditor(Page):
             pass
 
         if isinstance(data, bytes):
-            # Cpython raises UnicodeDecodeError, MaixPy raises TypeError
             try:
                 data = data.decode()
-            except:
+            except UnicodeError:
                 self.flash_error(t("Failed to load"))
                 return None
         if not isinstance(data, str):
