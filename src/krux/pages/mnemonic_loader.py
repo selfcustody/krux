@@ -364,12 +364,15 @@ class MnemonicLoader(Page):
                     from embit.bip39 import mnemonic_from_bytes
 
                     words = mnemonic_from_bytes(data_bytes).split()
-                # SeedQR format
-                elif len(data_bytes) in (48, 96):
-                    words = [
-                        WORDLIST[int(data_bytes[i : i + 4])]
-                        for i in range(0, len(data_bytes), 4)
+                # SeedQR format, only digits, each group of 4 a word index
+                elif len(data_bytes) in (48, 96) and all(
+                    48 <= c <= 57 for c in data_bytes  # "0" to "9"
+                ):
+                    indexes = [
+                        int(data_bytes[i : i + 4]) for i in range(0, len(data_bytes), 4)
                     ]
+                    if max(indexes) < len(WORDLIST):
+                        words = [WORDLIST[i] for i in indexes]
 
         if not words or (len(words) != 12 and len(words) != 24):
             self.flash_error(t("Invalid mnemonic length"))
