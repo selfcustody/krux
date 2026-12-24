@@ -526,8 +526,27 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
         "11511022110004480756141011890284068506531045-001",
         # text of SeedQR length that is not a SeedQR
         "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
+        # on device int() parses bytes with base 0, which also takes a base
+        # prefix, "_", spaces and a sign, so these must not reach it
+        "115110221100044807561410118902840685065310450x7f",
+        "115110221100044807561410118902840685065310450o17",
+        "115110221100044807561410118902840685065310450b11",
+        "11511022110004480756141011890284068506531045_123",
+        "11511022110004480756141011890284068506531045 123",
+        "11511022110004480756141011890284068506531045+123",
     ],
-    ids=["index_2048", "index_9999", "negative_index", "letters"],
+    ids=[
+        "index_2048",
+        "index_9999",
+        "negative_index",
+        "letters",
+        "hex_prefix",
+        "octal_prefix",
+        "binary_prefix",
+        "underscore",
+        "space",
+        "plus_sign",
+    ],
 )
 def test_load_camera_qrcode_invalid_seed_qr(m5stickv, mocker, seed_qr):
     from krux.pages.login import Login
