@@ -515,6 +515,39 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
     assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 
+@pytest.mark.parametrize(
+    "seed_qr",
+    [
+        # last word index 2048 is past the end of the BIP39 wordlist
+        "123417871814150815661375189403220156058119362048",
+        # 24 words, first word index 9999
+        "999901391610171019391278098413310856127602420628160203911717091708861236056502660800183118111075",
+        # a SeedQR has only digits, "-001" would be read as the word "zoo"
+        "11511022110004480756141011890284068506531045-001",
+        # text of SeedQR length that is not a SeedQR
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
+    ],
+    ids=["index_2048", "index_9999", "negative_index", "letters"],
+)
+def test_load_camera_qrcode_invalid_seed_qr(m5stickv, mocker, seed_qr):
+    from krux.pages.login import Login
+    from krux.pages import MENU_CONTINUE
+    from krux.qr import FORMAT_NONE
+    from krux.pages.qr_capture import QRCodeCapture
+
+    ctx = create_ctx(mocker, [])
+    login = Login(ctx)
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (seed_qr, FORMAT_NONE)
+    )
+
+    assert login.load_key_from_qr_code() == MENU_CONTINUE
+    ctx.display.flash_text.assert_called_with(
+        "Invalid mnemonic length", 248, 2000, highlight_prefix=""
+    )
+    assert ctx.wallet is None
+
+
 def test_load_12w_camera_qrcode_format_ur(m5stickv, mocker, mocker_printer):
     from krux.pages.login import Login
     from krux.input import BUTTON_ENTER
