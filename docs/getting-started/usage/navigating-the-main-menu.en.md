@@ -113,6 +113,11 @@ Vertical layout transposes the grid, with rows = weights (1,2,4,8) and columns =
 This metal backup format represents the BIP39 mnemonic word's numbers (1-2048) in binary format on a metal plate, where the 1's are marked (punched) and the 0's are left intact. You can also print your mnemonic in this format after setting up the thermal printer driver.
 <div style="clear: both"></div>
 
+- **Binary Grid**
+
+Binary Grid plates use the same 12x12 layout as Tinyseed, so this option shows the same punch pattern, titled "Binary Grid".
+<div style="clear: both"></div>
+
 ### Extended Public Key
 
 A menu will be presented with options to display your master extended public key (xpub) as text and as a QR code. Depending on the script type or whether a single-sig or multisig wallet was loaded, the options shown will be *xpub, ypub, zpub or Zpub*. When displayed as text, the extended public key can be stored on an SD card if available. If you choose to export a QR code, you can not only scan it but also save it as an image on an SD card or be printed, after setting up the printer driver.
