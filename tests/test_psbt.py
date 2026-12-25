@@ -2564,6 +2564,32 @@ def test_sign_sats_vB(m5stickv):
     # TODO: Add a multisig with descriptor so change can be deteted
 
 
+@pytest.mark.parametrize(
+    "locale, fee_numbers",
+    [
+        ("en-US", "₿ 0.00 000 856 (85.6%) ~1.8 sat/vB"),
+        ("ja-JP", "₿ 0.00 000 856 (85.6%) ~1.8 sat/vB"),
+        ("de-DE", "₿ 0,00 000 856 (85,6%) ~1,8 sat/vB"),
+        ("pt-BR", "₿ 0,00 000 856 (85,6%) ~1,8 sat/vB"),
+    ],
+)
+def test_fee_uses_locale_decimal_separator(m5stickv, tdata, locale, fee_numbers):
+    from embit.networks import NETWORKS
+    from krux.key import Key, TYPE_SINGLESIG, P2PKH
+    from krux.krux_settings import Settings
+    from krux.psbt import PSBTSigner
+    from krux.qr import FORMAT_NONE
+    from krux.wallet import Wallet
+
+    Settings().i18n.locale = locale
+    wallet = Wallet(
+        Key(tdata.TEST_MNEMONIC, TYPE_SINGLESIG, NETWORKS["test"], script_type=P2PKH)
+    )
+    messages, _ = PSBTSigner(wallet, tdata.P2PKH_PSBT, FORMAT_NONE).outputs()
+
+    assert messages[0].endswith(fee_numbers)
+
+
 def test_fee_percent_zero_out_amount(mocker, m5stickv, tdata):
     """Test that fee calculation handles zero out_amount (OP_RETURN only PSBTs)
     without raising ZeroDivisionError (audit finding C7)"""
