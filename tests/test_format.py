@@ -37,3 +37,30 @@ def test_format_btc_negative(m5stickv):
 
     separator = THOUSANDS_SEPARATOR
     assert format_btc(-1000) == "-0.00" + separator + "001" + separator + "000"
+
+
+def test_render_decimal_separator(m5stickv):
+    """Every available language gets the decimal separator its locale uses."""
+    from krux.format import render_decimal_separator
+    from krux.krux_settings import Settings
+    from krux.translations import available_languages
+
+    expected = {
+        "en-US": ".",
+        "de-DE": ",",
+        "es-MX": ".",
+        "fr-FR": ",",
+        "it-IT": ",",
+        "ja-JP": ".",
+        "ko-KR": ".",
+        "nl-NL": ",",
+        "pt-BR": ",",
+        "ru-RU": ",",
+        "tr-TR": ",",
+        "vi-VN": ",",
+        "zh-CN": ".",
+    }
+    assert set(expected) == {"en-US", *available_languages}
+    for locale, separator in expected.items():
+        Settings().i18n.locale = locale
+        assert render_decimal_separator() == separator, locale
