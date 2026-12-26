@@ -1113,8 +1113,8 @@ def test_load_multisig(mocker, m5stickv, tdata):
                 "m": 2,
                 "n": 3,
                 "cosigners": [
-                    tdata.MULTISIG_NATIVE_SW_2.xpub(),
                     tdata.MULTISIG_NATIVE_SW_1.xpub(),
+                    tdata.MULTISIG_NATIVE_SW_2.xpub(),
                     tdata.MULTISIG_NATIVE_SW_3.xpub(),
                 ],
             },

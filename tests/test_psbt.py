@@ -2922,3 +2922,55 @@ def test_tr_miniscript_origin_less_internal_key_with_extra_derivation(m5stickv, 
     assert get_cosigners_taproot_miniscript(
         {child: ([], foreign)}, xpubs, origin_less_xpub
     ) == [plain_xpub]
+
+
+def test_sign_with_unsorted_multisig_descriptor(m5stickv):
+    """multi() keeps the key order of the descriptor, so its cosigners are not
+    in the order that get_cosigners() returns for a PSBT"""
+    from binascii import a2b_base64
+    from embit.networks import NETWORKS
+    from krux.key import Key, TYPE_MULTISIG, P2WSH
+    from krux.psbt import PSBTSigner
+    from krux.qr import FORMAT_NONE
+    from krux.wallet import Wallet
+
+    # 2 of 3 wsh(multi()) wallet and a PSBT of it made by Bitcoin Core (regtest)
+    descriptor = (
+        "wsh(multi(2,[28645006/48h/1h/0h/2h]tpubDEwqCvJxKwKWX9xvRe48uofWJn1Y89J"
+        "n8UeH1Efrjb1UEVjUDy3URYTiqWaVCW7WdvHrL8XrSihHEhTwv5H3VDJoakjuCHiAnr6xc"
+        "F2Xm4s/<0;1>/*,[73c5da0a/48h/1h/0h/2h]tpubDFH9dgzveyD8zTbPUFuLrGmCydNv"
+        "xehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwT"
+        "L3RWZEheQ/<0;1>/*,[b8688df1/48h/1h/0h/2h]tpubDEfobrrtptRTbKf4gysDhoabn"
+        "eABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQN"
+        "ZcxodiPf2tSJ/<0;1>/*))"
+    )
+    psbt = (
+        "cHNidP8BAH0CAAAAAcW6K6HTPiEcgWTAE7veAvR93usI2QH6MKvCE3u1v8eSAQAAAAD9//"
+        "//AhAnAAAAAAAAFgAUcQumaG77k2VMrko5GlcKBhweUdTfWwEAAAAAACIAILOAiehU3AS7"
+        "0u5pI83zAP+NPkfr65x0YIsWfacGFDZeAAAAAAABAKACAAAAAVUPdJ9OGF52zG66Z+OVie"
+        "R0fpATxZz/biGxIY8e9t8tAAAAABcWABTEOQ2qDj2e/GpbBZBq4YEq5q14u/3///8CHDMi"
+        "AAAAAAAiUSBrNirLnBG/LUXPrcSEV8A+35MvwtgnpsqzpIv+H+y6cqCGAQAAAAAAIgAgDG"
+        "8vgS1PdCCcph/Mst5V1D1OnTmLHDnYMiATqhcki1LtBgAAAQEroIYBAAAAAAAiACAMby+B"
+        "LU90IJymH8yy3lXUPU6dOYscOdgyIBOqFySLUgEFaVIhApq/AZtzSiYKGYcZraAC042Fri"
+        "HE2SQ/AuOX/CZ5jkCrIQPUHMis0sWSR9hb4n2rC/VtnImXntd3iPFAJjrhjR+iGiECGx9k"
+        "kOaeWS56EKGrt4d0qbkzd7z2H+l7x/SkDXsa+xpTriIGAhsfZJDmnlkuehChq7eHdKm5M3"
+        "e89h/pe8f0pA17GvsaHLhojfEwAACAAQAAgAAAAIACAACAAAAAAAQAAAAiBgKavwGbc0om"
+        "ChmHGa2gAtONha4hxNkkPwLjl/wmeY5AqxwoZFAGMAAAgAEAAIAAAACAAgAAgAAAAAAEAA"
+        "AAIgYD1BzIrNLFkkfYW+J9qwv1bZyJl57Xd4jxQCY64Y0fohocc8XaCjAAAIABAACAAAAA"
+        "gAIAAIAAAAAABAAAAAAAAQFpUiEDqUzxFM+rl+ejiETaTa8XnG8vd+hjpsAfgM6Aowt7x9"
+        "EhA6B9O+C61jyANdIcl7QQiQ09OhnS5AOvs/z8aCaqJjx2IQPPSuTzv0we3ej3kYRt2BxI"
+        "bBF5Eajpc+RuzawfqhAealOuIgIDoH074LrWPIA10hyXtBCJDT06GdLkA6+z/PxoJqomPH"
+        "Ycc8XaCjAAAIABAACAAAAAgAIAAIABAAAAAAAAACICA6lM8RTPq5fno4hE2k2vF5xvL3fo"
+        "Y6bAH4DOgKMLe8fRHChkUAYwAACAAQAAgAAAAIACAACAAQAAAAAAAAAiAgPPSuTzv0we3e"
+        "j3kYRt2BxIbBF5Eajpc+RuzawfqhAeahy4aI3xMAAAgAEAAIAAAACAAgAAgAEAAAAAAAAA"
+        "AA=="
+    )
+    mnemonic = "abandon " * 11 + "about"
+    wallet = Wallet(Key(mnemonic, TYPE_MULTISIG, NETWORKS["test"], "", 0, P2WSH))
+    wallet.load(descriptor, FORMAT_NONE)
+    signer = PSBTSigner(wallet, a2b_base64(psbt), FORMAT_NONE)
+
+    messages, _ = signer.outputs()
+    assert "Change" in messages[0]
+    signer.sign()
+    assert len(signer.psbt.inputs[0].partial_sigs) == 1
