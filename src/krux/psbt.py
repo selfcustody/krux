@@ -322,7 +322,9 @@ class PSBTSigner:
                 len(self.psbt.inputs),
                 len(self.psbt.outputs),
             )
-            resume_fee_str += (" ~%.1f" % satvb) + " sat/vB"
+            resume_fee_str += (
+                " ~" + replace_decimal_separator("%.1f" % satvb) + " sat/vB"
+            )
 
         return resume_fee_str, fee_percent
 
