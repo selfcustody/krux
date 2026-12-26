@@ -261,9 +261,9 @@ class Wallet:
                 raise ValueError("multisig quorum m must be at least 1, got %d" % m)
             if m > n:
                 raise ValueError("multisig quorum m (%d) exceeds n (%d)" % (m, n))
-            cosigners = [key.key.to_base58() for key in self.descriptor.keys]
-            if self.descriptor.is_sorted:
-                cosigners = sorted(cosigners)
+            # Compared with the policy of a PSBT, where get_cosigners() returns
+            # them sorted, for multi() as much as for sortedmulti()
+            cosigners = sorted(key.key.to_base58() for key in self.descriptor.keys)
             if not self.label:
                 self.label = t("%d of %d multisig") % (m, n)
 
