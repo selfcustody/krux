@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% des Betrags.",
+    "%d Blöcke",
+    "%d Tage",
+    "%d Stunden",
     "%d von %d Multisig",
     "%d bis %d ",
     "%s Bits",
@@ -53,6 +56,7 @@ translation_array = [
     "Base64-Passwort",
     "Baudrate",
     "Binäres Gitter",
+    "Block %d",
     "Randpolsterung",
     "Helligkeit",
     "Tasten",
@@ -193,6 +197,7 @@ translation_array = [
     "Lädt…",
     "Spracheinstellung",
     "Speicherort",
+    "Gesperrt bis:",
     "Mittel",
     "Nachricht",
     "Nachricht:",
@@ -256,6 +261,7 @@ translation_array = [
     "Neustart",
     "Empfangen",
     "Region:",
+    "Relative Sperre:",
     "Löschen %s?",
     "Mnemonic löschen",
     "Firmware-Dateien von der SD-Karte entfernen?",

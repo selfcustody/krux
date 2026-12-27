@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "tutarın %'si.",
+    "%d blok",
+    "%d gün",
+    "%d saat",
     "%d / %d çoklu imza",
     "%d to %d",
     "%s bit",
@@ -53,6 +56,7 @@ translation_array = [
     "Base64 Parola",
     "Baud Hızı",
     "İkili Izgara",
+    "Blok %d",
     "Kenarlık Dolgusu",
     "Parlaklık",
     "Butonlar",
@@ -193,6 +197,7 @@ translation_array = [
     "Yükleniyor…",
     "Yerel",
     "Konum",
+    "Kilit bitişi:",
     "Orta",
     "Mesaj",
     "Mesaj:",
@@ -256,6 +261,7 @@ translation_array = [
     "Yeniden Başlat",
     "Al",
     "Bölge:",
+    "Göreli kilit:",
     "%s kaldırılsın mı?",
     "Mnemonic'i Kaldır",
     "SD Karttan donanım yazılımı dosyaları kaldırılsın mı?",

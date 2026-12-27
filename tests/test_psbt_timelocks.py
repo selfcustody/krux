@@ -157,6 +157,8 @@ def test_timelocks_are_never_cropped(mocker, multiple_devices, locale):
     ctx = mocker.MagicMock(display=display)
     text = summary(build_psbt(0xFFFFFFFF, [144, TIME | 65535]))
     assert t("Locked until:") in text
+    if locale != "en-US":
+        assert "Locked until:" not in text
     change = t("Self-transfer or Change (%d):") % 10 + " ₿ 0.00 001 000"
     text = text.replace("\n\n" + t("Fee:"), "\n\n" + change + "\n\n" + t("Fee:"))
     pages = Home(ctx)._summary_pages(text)

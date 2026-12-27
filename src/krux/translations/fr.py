@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% du montant.",
+    "%d blocs",
+    "%d jours",
+    "%d heures",
     "%d de %d multisignature",
     "%d à %d",
     "%s bits",
@@ -53,6 +56,7 @@ translation_array = [
     "Mot de passe Base64",
     "Débit en bauds",
     "Grille binaire",
+    "Bloc %d",
     "Rembourrage de bordure",
     "Luminosité",
     "Boutons",
@@ -193,6 +197,7 @@ translation_array = [
     "Chargement…",
     "Paramètres régionaux",
     "Emplacement",
+    "Verrouillé jusqu'à :",
     "Moyen",
     "Message",
     "Message\u2009:",
@@ -256,6 +261,7 @@ translation_array = [
     "Redémarrer",
     "Recevoir",
     "Région\u2009:",
+    "Verrou relatif :",
     "Supprimer %s\u2009?",
     "Supprimer mnémonique",
     "Supprimer les fichiers micrologiciel de la carte SD\u2009?",

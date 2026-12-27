@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% van het bedrag.",
+    "%d blokken",
+    "%d dagen",
+    "%d uur",
     "%d van %d multisig",
     "%d tot %d",
     "%s bits",
@@ -53,6 +56,7 @@ translation_array = [
     "Base64-wachtwoord",
     "Baudratio",
     "Binair raster",
+    "Blok %d",
     "Rand opvulling",
     "Helderheid",
     "Knoppen",
@@ -193,6 +197,7 @@ translation_array = [
     "Laden…",
     "Taal",
     "Opslaglocatie",
+    "Vergrendeld tot:",
     "Gemiddeld",
     "Bericht",
     "Bericht:",
@@ -256,6 +261,7 @@ translation_array = [
     "Opnieuw opstarten",
     "Ontvangen",
     "Regio:",
+    "Relatieve vergrendeling:",
     "Verwijderen %s?",
     "Geheugensteun verwijderen",
     "Firmwarebestanden van SD kaart verwijderen?",

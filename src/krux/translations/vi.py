@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% của số tiền.",
+    "%d khối",
+    "%d ngày",
+    "%d giờ",
     "%d của %d đa chữ kí",
     "%d đến %d",
     "%s bit",
@@ -53,6 +56,7 @@ translation_array = [
     "Mật khẩu Base64",
     "Tốc độ baud",
     "Lưới nhị phân",
+    "Khối %d",
     "Đệm viền",
     "Độ sáng",
     "Nút",
@@ -193,6 +197,7 @@ translation_array = [
     "Đang tải…",
     "Ngôn ngữ",
     "Vị trí lưu",
+    "Khóa đến:",
     "Trung bình",
     "Tin nhắn",
     "Tin nhắn:",
@@ -256,6 +261,7 @@ translation_array = [
     "Khởi động lại",
     "Nhận được",
     "Vùng:",
+    "Khóa tương đối:",
     "Xóa %s?",
     "Xóa Mnemonic",
     "Xóa các tệp firmware khỏi Thẻ SD?",
