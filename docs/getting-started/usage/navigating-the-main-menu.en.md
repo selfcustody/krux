@@ -302,6 +302,7 @@ Upon loading the unsigned *PSBT*, you will be presented with a preview of the tr
 - How many **Spend** (addresses that *don't belong* to you wallet) and the amount of BTC.
 - How many **Self-transfer or Change** (addresses that *belong* to your wallet) and the amount of BTC.
 - How much **Fee** is being paid, the percentage relative to what is sent and an approximation in sat/vB (not available if `Policy Type` is Miniscript).
+- If the transaction is timelocked, **Locked until** shows the block height or date (UTC) before which it can't be confirmed, and **Relative lock** how long after its inputs confirmed. Krux can't tell if a lock already expired. Many coordinators set the current block height, so seeing a recent block here is normal.
 
 Amounts are displayed according to your locale and the International Bureau of Weights and Measures, while still adhering to the concept of the [Satcomma standard format](https://medium.com/coinmonks/the-satcomma-standard-89f1e7c2aede).
 

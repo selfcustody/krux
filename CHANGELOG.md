@@ -6,6 +6,7 @@ Firmware replaces secp256k1-embedded with bitcoin-core/secp256k1 v0.8.0, and emb
 Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ from the ones earlier versions produced for the same key and transaction. They remain valid and deterministic. ECDSA signatures are unchanged.
 
 ### Improvements
+  - show active timelocks (nLockTime and nSequence) when reviewing a PSBT.
   - on-device Test Suite checks ECDSA and Schnorr signatures.
 
 ### DevOps Hardening

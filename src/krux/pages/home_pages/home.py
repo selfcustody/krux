@@ -29,7 +29,7 @@ from krux.pages import (
     LOAD_FROM_CAMERA,
     LOAD_FROM_SD,
 )
-from krux.display import BOTTOM_PROMPT_LINE
+from krux.display import BOTTOM_PROMPT_LINE, TOTAL_LINES
 from krux.qr import FORMAT_NONE, FORMAT_PMOFN
 from krux.krux_settings import t, Settings
 from krux.format import replace_decimal_separator
@@ -469,6 +469,19 @@ class Home(Page):
 
         return True
 
+    def _summary_pages(self, summary):
+        """Splits the summary between its sections, so what doesn't fit on small
+        displays goes to a next screen instead of being cropped"""
+        pages = []
+        for section in summary.split("\n\n"):
+            page = pages[-1] + "\n\n" + section if pages else section
+            lines = self.ctx.display.to_lines(page, TOTAL_LINES + 1)
+            if pages and len(lines) <= TOTAL_LINES:
+                pages[-1] = page
+            else:
+                pages.append(section)
+        return pages
+
     def _display_transaction_for_review(self, outputs):
         """Display all transaction info on screen for verification"""
         from krux.pages.utils import Utils
@@ -476,9 +489,10 @@ class Home(Page):
         utils = Utils(self.ctx)
 
         # display summary (doesn't have addresses)
-        self.ctx.display.clear()
-        self.ctx.display.draw_centered_text(outputs[0], highlight_prefix=":")
-        self.ctx.input.wait_for_button()
+        for page in self._summary_pages(outputs[0]):
+            self.ctx.display.clear()
+            self.ctx.display.draw_centered_text(page, highlight_prefix=":")
+            self.ctx.input.wait_for_button()
 
         # display Inputs, Self-transfer and Change (have addresses)
         for message in outputs[1:]:
