@@ -713,6 +713,33 @@ def test_scan_address_menu(mocker, m5stickv, tdata):
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
 
 
+def test_scan_address_cancelled_decrypt_key(mocker, m5stickv):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.pages.home_pages.addresses import Addresses
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.pages import MENU_CONTINUE
+
+    envelope = (
+        b"\x06binkey\x05\x01\x88WB\xb9\xab\xb6\xe9\x83\x97y\x1ab"
+        b"\xb0F\xe2|\xd3E\x84\x2b\x2c"
+    )
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (envelope, 0)
+    )
+    btn_seq = [
+        BUTTON_ENTER,  # confirm decrypt
+        BUTTON_ENTER,  # type key
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_PAGE_PREV,  # to Esc
+        BUTTON_ENTER,  # go Esc
+        BUTTON_ENTER,  # confirm
+    ]
+    ctx = create_ctx(mocker, btn_seq)
+    assert Addresses(ctx).scan_address() == MENU_CONTINUE
+    assert ctx.input.wait_for_button.call_count == len(btn_seq)
+    ctx.display.flash_text.assert_not_called()
+
+
 def test_scan_address_fails_on_decrypt_kef_key_error(mocker, m5stickv):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
     from krux.pages.home_pages.addresses import Addresses

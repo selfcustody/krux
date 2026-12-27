@@ -50,7 +50,8 @@ ENCRYPTION_KEY_MAX_LEN = 200
 
 
 def decrypt_kef(ctx, data):
-    """finds kef-envelope and returns data fully decrypted, else ValueError"""
+    """finds kef-envelope and returns data fully decrypted, else ValueError,
+    or None if user decided to decrypt but left key entry without a key"""
     from binascii import unhexlify
     from krux.baseconv import base_decode, hint_encodings
 
@@ -58,7 +59,8 @@ def decrypt_kef(ctx, data):
     # so callers can `except ValueError: pass`, then treat original data.
     # If user decides to decrypt and fails with wrong key, then
     # `KeyError("Failed to decrypt")` raised by `KEFEnvelope.unseal_ui()`
-    # will bubble up to caller.
+    # will bubble up to caller. If user decides to decrypt but leaves key
+    # entry without a key, None is returned and callers must stop.
     err = "Not decrypted"  # intentionally vague
 
     # if data is str, assume encoded, look for kef envelope
@@ -106,10 +108,13 @@ def decrypt_kef(ctx, data):
 
     # unpack as many kef_envelopes as there may be
     while True:
-        data = kef_envelope.unseal_ui()
-        if data is None:
-            # fail if not unsealed
+        if not kef_envelope.public_info_ui(prompt_decrypt=True):
+            # declined
             raise ValueError(err)
+        data = kef_envelope.unseal_ui(prompt_decrypt=False)
+        if data is None:
+            # left key entry without a key
+            return None
         # we may have unsealed another envelope
         kef_envelope = KEFEnvelope(ctx)
         if not kef_envelope.parse(data):
@@ -491,6 +496,8 @@ class EncryptionKey(Page):
         try:
             # encryption key may have been encrypted
             decrypted = decrypt_kef(self.ctx, key)
+            if decrypted is None:
+                return None
             try:
                 # no assumed decodings except for utf8
                 decrypted = decrypted.decode()

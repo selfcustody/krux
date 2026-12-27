@@ -170,6 +170,39 @@ def test_wallet_load_sd_back_is_silent(mocker, m5stickv, tdata):
     assert_not_flashed(ctx, "Failed to load")
 
 
+def test_wallet_load_cancelled_decrypt_key(mocker, m5stickv, tdata):
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.pages.home_pages.wallet_descriptor import WalletDescriptor
+    from krux.wallet import Wallet
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.pages import MENU_CONTINUE
+
+    envelope = (
+        b"\x06binkey\x05\x01\x88WB\xb9\xab\xb6\xe9\x83\x97y\x1ab"
+        b"\xb0F\xe2|\xd3E\x84\x2b\x2c"
+    )
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (envelope, 0)
+    )
+    btn_seq = [
+        BUTTON_ENTER,  # confirm load
+        BUTTON_ENTER,  # go load from camera
+        BUTTON_ENTER,  # confirm decrypt
+        BUTTON_ENTER,  # type key
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_PAGE_PREV,  # to Esc
+        BUTTON_ENTER,  # go Esc
+        BUTTON_ENTER,  # confirm
+    ]
+    ctx = create_ctx(mocker, btn_seq, Wallet(tdata.SINGLESIG_12_WORD_KEY))
+    descriptor_ui = WalletDescriptor(ctx)
+    load = mocker.spy(descriptor_ui, "_attempt_wallet_load")
+    assert descriptor_ui.wallet() == MENU_CONTINUE
+    assert ctx.input.wait_for_button.call_count == len(btn_seq)
+    load.assert_not_called()
+    ctx.display.flash_text.assert_not_called()
+
+
 def test_wallet_load_fails_on_decrypt_kef_key_error(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE, BUTTON_PAGE_PREV
     from krux.pages.home_pages.wallet_descriptor import WalletDescriptor

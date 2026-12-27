@@ -663,6 +663,49 @@ def test_load_camera_wrong_encrypted_key_says_failed_to_decrypt(mocker, m5stickv
     assert ctx.wallet is None
 
 
+def test_load_camera_cancelled_decrypt_key(mocker, m5stickv):
+    from krux import kef
+    from krux.pages.login import Login
+    from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
+    from krux.pages.qr_capture import QRCodeCapture
+    from krux.pages import MENU_CONTINUE
+
+    # 12 words encrypted in AES-ECB mode, the length of a 24 word Compact
+    # SeedQR, alone and inside another envelope
+    cipher = kef.Cipher(b"a", b"a1b2c3d4", 10000)
+    inner = kef.wrap(b"a1b2c3d4", 5, 10000, cipher.encrypt(bytes(range(16)), 5))
+    assert len(inner) == 32
+    outer = kef.wrap(b"a1b2c3d4", 20, 10000, cipher.encrypt(inner, 20, bytes(12)))
+
+    cancel = [
+        BUTTON_ENTER,  # confirm decrypt
+        BUTTON_ENTER,  # type key
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_PAGE_PREV,  # to Esc
+        BUTTON_ENTER,  # go Esc
+        BUTTON_ENTER,  # confirm
+    ]
+    decrypt = [
+        BUTTON_ENTER,  # confirm decrypt
+        BUTTON_ENTER,  # type key
+        BUTTON_ENTER,  # enter "a"
+        BUTTON_PAGE_PREV,  # to Go
+        BUTTON_ENTER,  # go Go
+        BUTTON_ENTER,  # confirm key "a"
+    ]
+    for envelope, btn_seq in ((inner, cancel), (outer, decrypt + cancel)):
+        mocker.patch.object(
+            QRCodeCapture, "qr_capture_loop", new=lambda self: (envelope, 0)
+        )
+        ctx = create_ctx(mocker, btn_seq)
+        login = Login(ctx)
+        load_words = mocker.patch.object(login, "_load_key_from_words")
+        assert login.load_key_from_qr_code() == MENU_CONTINUE
+        assert ctx.input.wait_for_button.call_count == len(btn_seq)
+        load_words.assert_not_called()
+        ctx.display.flash_text.assert_not_called()
+
+
 ############### load words from text tests
 
 

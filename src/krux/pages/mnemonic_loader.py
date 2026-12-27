@@ -322,6 +322,8 @@ class MnemonicLoader(Page):
 
         try:
             data = decrypt_kef(self.ctx, data)
+            if data is None:  # user cancelled key entry
+                return MENU_CONTINUE
         except KeyError:
             self.flash_error(t("Failed to decrypt"))
             return MENU_CONTINUE
