@@ -197,14 +197,15 @@ class Utils(Page):
     @staticmethod
     def get_network_color(network_name: str):
         """Returns the correct theme color to write network"""
-        from krux.krux_settings import Settings, ThemeSettings
-        from krux.themes import (
-            DARKERGREEN,
-            DARKERORANGE,
-            MAIN_TXT_COLOR,
-            TEST_TXT_COLOR,
-        )
+        from krux.themes import theme
 
-        if Settings().appearance.theme == ThemeSettings.LIGHT_THEME_NAME:
-            return DARKERORANGE if network_name == "Mainnet" else DARKERGREEN
-        return MAIN_TXT_COLOR if network_name == "Mainnet" else TEST_TXT_COLOR
+        if network_name == "Testnet":
+            return theme.test_color
+
+        if network_name == "Signet":
+            return theme.signet_color
+
+        if network_name == "Regtest":
+            return theme.regtest_color
+
+        return theme.main_color

@@ -109,7 +109,7 @@ def test_network_colors_use_light_theme_variants_only_on_light_theme(
 ):
     from krux.krux_settings import Settings
     from krux.pages.utils import Utils
-    from krux.themes import DARKERGREEN, DARKERORANGE, GREEN, ORANGE, THEMES
+    from krux.themes import DARKERGREEN, DARKERORANGE, GREEN, ORANGE, THEMES, theme
 
     cases = (
         ("Dark", ORANGE, GREEN),
@@ -120,12 +120,39 @@ def test_network_colors_use_light_theme_variants_only_on_light_theme(
     )
     for theme_name, main_color, test_color in cases:
         Settings().appearance.theme = theme_name
+        theme.update()
         background = THEMES[theme_name]["background"]
 
         assert Utils.get_network_color("Mainnet") == main_color
         assert Utils.get_network_color("Testnet") == test_color
         assert contrast_ratio(main_color, background) >= 4.5
         assert contrast_ratio(test_color, background) >= 4.5
+
+
+def test_signet_and_regtest_network_colors(amigo, contrast_ratio):
+    from krux.krux_settings import Settings
+    from krux.pages.utils import Utils
+    from krux.themes import THEMES, theme
+
+    cases = (
+        "Dark",
+        "Light",
+        "Orange",
+        "CypherPink",
+        "CypherPunk",
+    )
+    for theme_name in cases:
+        Settings().appearance.theme = theme_name
+        theme.update()
+        palette = THEMES[theme_name]
+        signet_color = Utils.get_network_color("Signet")
+        regtest_color = Utils.get_network_color("Regtest")
+
+        assert signet_color == palette["signet"]
+        assert regtest_color == palette["regtest"]
+        assert len({palette["main"], palette["test"], signet_color, regtest_color}) == 4
+        assert contrast_ratio(signet_color, palette["background"]) >= 4.5
+        assert contrast_ratio(regtest_color, palette["background"]) >= 4.5
 
 
 def test_amigo_uses_disabled_color_for_info_background(amigo):

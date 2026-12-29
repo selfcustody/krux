@@ -295,3 +295,30 @@ def test_disabled_entry(mocker, m5stickv):
     assert index == menu.back_index
     assert status == MENU_EXIT
     assert ctx.input.wait_for_fastnav_button.call_count == len(BTN_SEQUENCE)
+
+
+def test_draw_network_indicator(mocker, amigo):
+    from embit.networks import NETWORKS
+    from krux.key import Key, TYPE_SINGLESIG
+    from krux.pages import Menu
+    from krux.settings import MAIN_TXT, TEST_TXT, SIGNET_TXT, REGTEST_TXT
+    from krux.themes import theme
+    from krux.wallet import Wallet
+
+    mnemonic = "abandon " * 11 + "about"
+    cases = (
+        (MAIN_TXT, "mainnet", theme.main_color),
+        (TEST_TXT, "testnet", theme.test_color),
+        (SIGNET_TXT, "signet", theme.signet_color),
+        (REGTEST_TXT, "regtest", theme.regtest_color),
+    )
+    for network, text, color in cases:
+        ctx = mock_context(mocker)
+        ctx.is_logged_in.return_value = True
+        ctx.wallet = Wallet(Key(mnemonic, TYPE_SINGLESIG, NETWORKS[network]))
+
+        Menu(ctx, [("Option", lambda: None)]).draw_network_indicator()
+
+        ctx.display.draw_string.assert_called_once_with(
+            mocker.ANY, mocker.ANY, text, color, theme.info_bg_color
+        )
