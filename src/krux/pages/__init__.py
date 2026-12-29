@@ -21,11 +21,12 @@
 # THE SOFTWARE.
 import gc
 import time
+from krux.settings import REGTEST_TXT, SIGNET_TXT, TEST_TXT
 import lcd
 import _thread
 from krux.context import Context
 from krux.pages.keypads import Keypad
-from krux.themes import theme, WHITE, GREEN, DARKGREY
+from krux.themes import theme, WHITE, DARKGREY
 from krux.input import (
     BUTTON_ENTER,
     BUTTON_PAGE,
@@ -950,21 +951,33 @@ class Menu:
 
     def draw_network_indicator(self):
         """Draws test at top if testnet is enabled"""
-        if self.ctx.is_logged_in() and self.ctx.wallet.key.network["name"] == "Testnet":
+        if self.ctx.is_logged_in():
+            network = self.ctx.wallet.which_network()
+            netname = self.ctx.wallet.key.network["name"].lower()
+
+            if network == TEST_TXT:
+                color = theme.test_color
+            elif network == SIGNET_TXT:
+                color = theme.signet_color
+            elif network == REGTEST_TXT:
+                color = theme.regtest_color
+            else:
+                color = theme.main_color
+
             if not kboard.is_m5stickv:
                 self.ctx.display.draw_string(
                     12,
                     STATUS_BAR_HEIGHT - FONT_HEIGHT - 1,
-                    "Test",
-                    GREEN,
+                    netname,
+                    color,
                     theme.info_bg_color,
                 )
             else:
                 self.ctx.display.draw_string(
                     6,
                     STATUS_BAR_HEIGHT - FONT_HEIGHT - 1,
-                    "T",
-                    GREEN,
+                    netname[0] if netname != "" else "",
+                    color,
                     theme.info_bg_color,
                 )
 
