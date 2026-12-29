@@ -123,6 +123,23 @@ def test_psbt_v2_timelocks_are_shown(m5stickv):
 
 
 @pytest.mark.parametrize(
+    "field, locktime, expected",
+    [
+        ("required_height_locktime", 930000, "Locked until: Block 930000"),
+        ("required_time_locktime", 0xFFFFFFFF, "Locked until: 2106-02-07"),
+    ],
+)
+def test_psbt_v2_input_locktimes_are_shown(m5stickv, field, locktime, expected):
+    """Locktimes required by an input take precedence over the fallback one"""
+    from embit.psbt import PSBT
+
+    psbt = PSBT.parse(build_psbt(800000, [RBF, RBF], psbt_version=2))
+    setattr(psbt.inputs[1], field, locktime)
+    text = summary(psbt.serialize())
+    assert text.endswith(" sat/vB\n\n" + expected)
+
+
+@pytest.mark.parametrize(
     "locale",
     [
         "en-US",
