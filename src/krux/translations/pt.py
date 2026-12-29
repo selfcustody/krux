@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% do total.",
+    "%d blocos",
+    "%d dias",
+    "%d horas",
     "%d de %d multisig",
     "%d a %d",
     "%s bits",
@@ -53,6 +56,7 @@ translation_array = [
     "Senha em Base64",
     "Baudrate",
     "Grade binária",
+    "Bloco %d",
     "Espaçamento da borda",
     "Brilho",
     "Botões",
@@ -193,6 +197,7 @@ translation_array = [
     "Carregando…",
     "Região",
     "Salvar em",
+    "Bloqueado até:",
     "Média",
     "Mensagem",
     "Mensagem:",
@@ -256,6 +261,7 @@ translation_array = [
     "Reiniciar",
     "Recebimento",
     "Região:",
+    "Bloqueio relativo:",
     "Excluir %s?",
     "Excluir Mnemônico",
     "Excluir arquivos de firmware do cartão SD?",

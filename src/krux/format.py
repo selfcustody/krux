@@ -76,3 +76,26 @@ def generate_thousands_separator(number_without_decimal):
 def format_address(address, length=4):
     """Format addresses by adding spaces after each length"""
     return " ".join(address[i : i + length] for i in range(0, len(address), length))
+
+
+def format_date(timestamp):
+    """Formats a Unix timestamp as an ISO 8601 date, in UTC.
+
+    The epoch of time.localtime depends on the MicroPython port, so the date is
+    computed here instead (days to civil date, proleptic Gregorian).
+    """
+    # Years start in March, so the leap day is the last day of the year
+    days = timestamp // 86400 + 719468
+    era = days // 146097
+    day_of_era = days % 146097
+    year_of_era = (
+        day_of_era - day_of_era // 1460 + day_of_era // 36524 - day_of_era // 146096
+    ) // 365
+    day_of_year = day_of_era - (
+        365 * year_of_era + year_of_era // 4 - year_of_era // 100
+    )
+    month = (5 * day_of_year + 2) // 153
+    day = day_of_year - (153 * month + 2) // 5 + 1
+    month = month + 3 if month < 10 else month - 9
+    year = year_of_era + era * 400 + (1 if month <= 2 else 0)
+    return "%d-%02d-%02d" % (year, month, day)

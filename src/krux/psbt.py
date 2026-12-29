@@ -40,6 +40,15 @@ BTC_SYMBOL = "₿"
 
 MAX_POLICY_COSIGNERS_DISPLAYED = 5
 
+# nLockTime below this is a block height, from it on a Unix timestamp
+LOCKTIME_THRESHOLD = 500000000
+
+# BIP68 relative locks, encoded in each input's nSequence
+SEQUENCE_FINAL = 0xFFFFFFFF
+SEQUENCE_LOCK_DISABLED = 1 << 31
+SEQUENCE_LOCK_IS_TIME = 1 << 22
+SEQUENCE_LOCK_MASK = 0xFFFF
+
 OWN_INDEX_WINDOW = 1000
 
 
@@ -336,6 +345,51 @@ class PSBTSigner:
         ders += [der for _, der in scope.taproot_bip32_derivations.values()]
         return [res for res in map(check, ders) if res is not None]
 
+    def _timelocks_render(self):
+        """Describes the timelocks consensus will enforce, empty if there are none.
+
+        There is no clock or chain tip here to tell if a lock already expired, and
+        many wallets set nLockTime to the current height to discourage fee sniping,
+        so locks are shown as information and not as a warning.
+        """
+        tx = self.psbt.tx
+        sequences = [vin.sequence for vin in tx.vin]
+        text = ""
+
+        # nLockTime is ignored when every input is final
+        if tx.locktime and any(seq != SEQUENCE_FINAL for seq in sequences):
+            if tx.locktime < LOCKTIME_THRESHOLD:
+                lock = t("Block %d") % tx.locktime
+            else:
+                from krux.format import format_date
+
+                lock = format_date(tx.locktime)
+            text += "\n\n" + t("Locked until:") + " " + lock
+
+        # Relative locks only exist from version 2 on and count from when each
+        # input confirmed, which is unknown here, so show the longest of each kind
+        if tx.version >= 2:
+            blocks = 0
+            seconds = 0
+            for seq in sequences:
+                if seq & SEQUENCE_LOCK_DISABLED:
+                    continue
+                value = seq & SEQUENCE_LOCK_MASK
+                if seq & SEQUENCE_LOCK_IS_TIME:
+                    seconds = max(seconds, value * 512)
+                else:
+                    blocks = max(blocks, value)
+            if blocks:
+                text += "\n\n" + t("Relative lock:") + " " + t("%d blocks") % blocks
+            if seconds:
+                # Round up, to never show a lock shorter than it is
+                text += "\n\n" + t("Relative lock:") + " "
+                if seconds > 2 * 86400:
+                    text += t("%d days") % ((seconds + 86399) // 86400)
+                else:
+                    text += t("%d hours") % ((seconds + 3599) // 3600)
+        return text
+
     def _sequence_render(self, title, elements):
         from krux.format import format_address
 
@@ -466,6 +520,7 @@ class PSBTSigner:
             + resume_spend_str
             + resume_self_or_change_str
             + resume_fee_str
+            + self._timelocks_render()
         )
 
         # sequence of spend

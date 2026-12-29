@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% dell'importo.",
+    "%d blocchi",
+    "%d giorni",
+    "%d ore",
     "multisig %d di %d",
     "da %d a %d",
     "%s bit",
@@ -53,6 +56,7 @@ translation_array = [
     "Password Base64",
     "Baudrate",
     "Griglia binaria",
+    "Blocco %d",
     "Margine del bordo",
     "Luminosità",
     "Pulsanti",
@@ -193,6 +197,7 @@ translation_array = [
     "Caricamento…",
     "Regione",
     "Salva in",
+    "Bloccato fino a:",
     "Media",
     "Messaggio",
     "Messaggio:",
@@ -256,6 +261,7 @@ translation_array = [
     "Riavvia",
     "Ricezione",
     "Regione:",
+    "Timelock relativo:",
     "Rimuovere %s?",
     "Rimuovi mnemonico",
     "Rimuovere i file del firmware dalla scheda SD?",

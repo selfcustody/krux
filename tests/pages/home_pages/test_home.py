@@ -607,7 +607,7 @@ def test_load_address_view(mocker, amigo, tdata):
     ]
 
     # To use as display.to_lines
-    def _to_lines(text):
+    def _to_lines(text, max_lines=None):
         if isinstance(text, list):
             return text
         return text.split("\n")
@@ -1135,7 +1135,7 @@ def test_sign_psbt(mocker, m5stickv, tdata):
     )
 
     # To use as display.to_lines
-    def _to_lines(text):
+    def _to_lines(text, max_lines=None):
         if isinstance(text, list):
             return text
         return text.split("\n")

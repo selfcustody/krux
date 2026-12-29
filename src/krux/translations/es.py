@@ -22,6 +22,9 @@
 # pylint: disable=C0301
 translation_array = [
     "% del monto.",
+    "%d bloques",
+    "%d días",
+    "%d horas",
     "%d de %d multisig",
     "%d a %d",
     "%s bits",
@@ -53,6 +56,7 @@ translation_array = [
     "Contraseña Base64",
     "Baudrate",
     "Cuadrícula binaria",
+    "Bloque %d",
     "Grosor del Borde",
     "Brillo",
     "Botones",
@@ -193,6 +197,7 @@ translation_array = [
     "Cargando…",
     "Idioma",
     "Ubicación",
+    "Bloqueado hasta:",
     "Medio",
     "Mensaje",
     "Mensaje:",
@@ -256,6 +261,7 @@ translation_array = [
     "Reiniciar",
     "Recepción",
     "Región:",
+    "Bloqueo relativo:",
     "Eliminar %s?",
     "Eliminar Mnemónico",
     "¿Eliminar archivos de firmware de la tarjeta SD?",
