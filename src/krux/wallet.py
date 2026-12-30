@@ -225,12 +225,7 @@ class Wallet:
         descriptor, label = parse_wallet(wallet_data)
 
         # convert descriptor keys to 'xpub' on same network -- for comparison only
-        descriptor_xpubs = []
-        for key in descriptor.keys:
-            network, _ = version_to_network_versiontype(key.key.version)
-            descriptor_xpubs.append(
-                key.key.to_base58(version=NETWORKS[network]["xpub"])
-            )
+        descriptor_xpubs = [to_plain_xpub(key.key) for key in descriptor.keys]
 
         # Only wsh and tr miniscript are supported, not sh(...) wrapped ones
         if (
@@ -261,7 +256,7 @@ class Wallet:
                 raise ValueError("multisig quorum m must be at least 1, got %d" % m)
             if m > n:
                 raise ValueError("multisig quorum m (%d) exceeds n (%d)" % (m, n))
-            cosigners = [key.key.to_base58() for key in self.descriptor.keys]
+            cosigners = descriptor_xpubs
             if self.descriptor.is_sorted:
                 cosigners = sorted(cosigners)
             if not self.label:
@@ -290,8 +285,7 @@ class Wallet:
                 miniscript_type = P2WSH
             if not self.label:
                 self.label = taproot_txt + t("Miniscript")
-            cosigners = [key.key.to_base58() for key in self.descriptor.keys]
-            cosigners = sorted(cosigners)
+            cosigners = sorted(descriptor_xpubs)
             self.policy = {
                 "type": self.descriptor.scriptpubkey_type(),
                 "cosigners": cosigners,
@@ -539,6 +533,13 @@ def version_to_network_versiontype(hdkey_version):
             versiontype = [k for k, v in versiontypes.items() if v == hdkey_version][0]
             break
     return network, versiontype
+
+
+def to_plain_xpub(hdkey):
+    """Returns the key as an xpub (or tpub), whatever SLIP-132 prefix it came with,
+    so the same cosigner always compares equal"""
+    network, _ = version_to_network_versiontype(hdkey.version)
+    return hdkey.to_base58(version=NETWORKS[network]["xpub"])
 
 
 def is_double_mnemonic(mnemonic: str):

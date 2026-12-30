@@ -29,6 +29,7 @@ from krux.settings import THIN_SPACE, ELLIPSIS
 from krux.qr import FORMAT_PMOFN, FORMAT_BBQR
 from krux.key import Key, P2SH, P2SH_P2WPKH, P2SH_P2WSH, P2WPKH, P2WSH, P2TR
 from krux.sats_vb import SatsVB
+from krux.wallet import to_plain_xpub
 
 # PSBT Output Types:
 CHANGE = 0
@@ -745,7 +746,7 @@ def get_cosigners(pubkeys, derivations, xpubs):
                     # check that it derives to pubkey actually
                     if xpub.derive(der.derivation[-2:]).key == pubkey:
                         # append strings so they can be sorted and compared
-                        cosigners.append(xpub.to_base58())
+                        cosigners.append(to_plain_xpub(xpub))
                         break
     if len(cosigners) != len(pubkeys):
         raise ValueError("cannot get all cosigners")
@@ -765,7 +766,7 @@ def get_cosigners_miniscript(derivations, xpubs):
                     # Verify that the xpub derives the pubkey
                     if xpub.derive(der.derivation[-2:]).key == pubkey:
                         # Append the xpub as a base58 string
-                        cosigners.append(xpub.to_base58())
+                        cosigners.append(to_plain_xpub(xpub))
                         break
     # Ensure all pubkeys have a matching xpub
     if len(cosigners) != len(derivations):
@@ -796,7 +797,7 @@ def get_cosigners_taproot_miniscript(taproot_derivations, xpubs, origin_less_xpu
                     derived_key = xpub.derive(remainder).key
                     if derived_key.xonly() == xonly_pubkey.xonly():
                         # Append the xpub as a base58 string
-                        cosigners.append(xpub.to_base58())
+                        cosigners.append(to_plain_xpub(xpub))
                         break
         else:
             # Policies which don't cover internal key spending (e.g. taptree only)
@@ -810,7 +811,7 @@ def get_cosigners_taproot_miniscript(taproot_derivations, xpubs, origin_less_xpu
                     remainder = full_path[-2:]
                 derived_key = origin_less_xpub.derive(remainder).key
                 if derived_key.xonly() == xonly_pubkey.xonly():
-                    cosigners.append(origin_less_xpub.to_base58())
+                    cosigners.append(to_plain_xpub(origin_less_xpub))
 
     # Ensure all pubkeys have a matching xpub
     if len(cosigners) != len(taproot_derivations):

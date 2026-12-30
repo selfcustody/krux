@@ -1276,6 +1276,102 @@ def test_sign_multisig_with_descriptor(mocker, m5stickv, tdata):
         assert signer.psbt_qr() == (case[2], case[1])
 
 
+def _with_key_prefix(descriptor, prefix):
+    """Rewrites the tpubs of a descriptor as another SLIP-132 version"""
+    import re
+    from embit.bip32 import HDKey
+    from embit.networks import NETWORKS
+
+    return re.sub(
+        "tpub[A-Za-z0-9]+",
+        lambda m: HDKey.from_string(m.group()).to_base58(NETWORKS["test"][prefix]),
+        descriptor.split("#")[0],  # the checksum no longer applies
+    )
+
+
+@pytest.mark.parametrize("prefix", ["zpub", "Zpub"])
+def test_sign_multisig_slip132_descriptor_global_xpubs(m5stickv, tdata, prefix):
+    # BlueWallet writes Zpub cosigners in its setup file, while PSBT global
+    # xpubs are always plain, it's the same wallet
+    from embit.networks import NETWORKS
+    from krux.psbt import PSBTSigner
+    from krux.key import Key, TYPE_MULTISIG
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    wallet = Wallet(Key(tdata.TEST_MNEMONIC, TYPE_MULTISIG, NETWORKS["test"]))
+    wallet.load(_with_key_prefix(WSH_MULTISIG, prefix), FORMAT_NONE)
+
+    signer = PSBTSigner(wallet, tdata.DESC_P2WSH_PSBT, FORMAT_NONE)
+    signer.sign()
+    assert signer.psbt_qr() == (tdata.DESC_SIGNED_P2WSH_PSBT, FORMAT_NONE)
+
+
+@pytest.mark.parametrize("global_xpubs", [False, True])
+@pytest.mark.parametrize(
+    "descriptor, script_type, psbt_name",
+    [
+        (WSH_MINISCRIPT, "p2wsh", "MINIS_P2WSH_PSBT"),
+        (TR_EXP_MULTI_MINISCRIPT, "p2tr", "EXP_TR_MINIS_PSBT"),
+    ],
+    ids=["wsh", "tr"],
+)
+def test_sign_miniscript_slip132_descriptor(
+    m5stickv, tdata, descriptor, script_type, psbt_name, global_xpubs
+):
+    from embit.descriptor import Descriptor
+    from embit.networks import NETWORKS
+    from embit.psbt import PSBT, DerivationPath
+    from krux.psbt import PSBTSigner
+    from krux.key import Key, TYPE_MINISCRIPT
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    wallet = Wallet(
+        Key(
+            tdata.TEST_MNEMONIC,
+            TYPE_MINISCRIPT,
+            NETWORKS["test"],
+            script_type=script_type,
+        )
+    )
+    wallet.load(_with_key_prefix(descriptor, "Zpub"), FORMAT_NONE)
+
+    psbt = PSBT.parse(getattr(tdata, psbt_name))
+    if global_xpubs:
+        for key in Descriptor.from_string(descriptor).keys:
+            if key.origin:
+                psbt.xpubs[key.key] = DerivationPath(
+                    key.origin.fingerprint, key.origin.derivation
+                )
+    signer = PSBTSigner(wallet, psbt.serialize(), FORMAT_NONE)
+    signer.sign()
+    assert signer.psbt_qr() == (getattr(tdata, "SIGNED_" + psbt_name), FORMAT_NONE)
+
+
+def test_slip132_descriptor_still_refuses_another_cosigner(m5stickv, tdata):
+    from embit.descriptor import Descriptor
+    from embit.networks import NETWORKS
+    from krux.psbt import PSBTSigner
+    from krux.key import Key, TYPE_MULTISIG
+    from krux.wallet import Wallet
+    from krux.qr import FORMAT_NONE
+
+    # Same quorum and fingerprints, another cosigner's key replaced by its child
+    cosigner = next(
+        key.key
+        for key in Descriptor.from_string(WSH_MULTISIG).keys
+        if key.fingerprint.hex() != "73c5da0a"
+    )
+    other = WSH_MULTISIG.replace(cosigner.to_base58(), cosigner.child(0).to_base58())
+    assert other != WSH_MULTISIG
+
+    wallet = Wallet(Key(tdata.TEST_MNEMONIC, TYPE_MULTISIG, NETWORKS["test"]))
+    wallet.load(_with_key_prefix(other, "Zpub"), FORMAT_NONE)
+    with pytest.raises(ValueError, match="policy mismatch"):
+        PSBTSigner(wallet, tdata.DESC_P2WSH_PSBT, FORMAT_NONE)
+
+
 def test_sign_miniscript(mocker, m5stickv, tdata):
     from embit.networks import NETWORKS
     from krux.psbt import PSBTSigner
