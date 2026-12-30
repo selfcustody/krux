@@ -371,7 +371,7 @@ class MnemonicLoader(Page):
                     indexes = [
                         int(data_bytes[i : i + 4]) for i in range(0, len(data_bytes), 4)
                     ]
-                    if max(indexes) < len(WORDLIST):
+                    if max(indexes) < 2048:
                         words = [WORDLIST[i] for i in indexes]
 
         if not words or (len(words) != 12 and len(words) != 24):
