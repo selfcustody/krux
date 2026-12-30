@@ -526,12 +526,15 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
         "11511022110004480756141011890284068506531045-001",
         # text of SeedQR length that is not a SeedQR
         "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
-        # on device int() parses bytes with base 0, which also takes a base
-        # prefix, "_", spaces and a sign, so these must not reach it
+        # on device (MicroPython) int() parses bytes with base 0, so develop
+        # reads all of these as word indexes; CPython raises ValueError on the
+        # base prefixes and the leading "_", but also reads "1_23", " 123" and
+        # "+123" as 123
         "115110221100044807561410118902840685065310450x7f",
         "115110221100044807561410118902840685065310450o17",
         "115110221100044807561410118902840685065310450b11",
         "11511022110004480756141011890284068506531045_123",
+        "115110221100044807561410118902840685065310451_23",
         "11511022110004480756141011890284068506531045 123",
         "11511022110004480756141011890284068506531045+123",
     ],
@@ -543,7 +546,8 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
         "hex_prefix",
         "octal_prefix",
         "binary_prefix",
-        "underscore",
+        "leading_underscore",
+        "inner_underscore",
         "space",
         "plus_sign",
     ],
@@ -565,6 +569,28 @@ def test_load_camera_qrcode_invalid_seed_qr(m5stickv, mocker, seed_qr):
         "Invalid mnemonic length", 248, 2000, highlight_prefix=""
     )
     assert ctx.wallet is None
+
+
+def test_load_12w_camera_qrcode_seedqr_last_index(m5stickv, mocker, mocker_printer):
+    from krux.pages.login import Login
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+    from krux.pages.qr_capture import QRCodeCapture
+
+    BTN_SEQUENCE = [BUTTON_ENTER, BUTTON_ENTER]
+    QR_FORMAT = FORMAT_NONE
+    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    ENCODED_MNEMONIC = "2047" * 11 + "0444"
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    login = Login(ctx)
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (ENCODED_MNEMONIC, QR_FORMAT)
+    )
+    login.load_key_from_qr_code()
+
+    assert ctx.wallet.key.mnemonic == MNEMONIC
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
 
 
 def test_load_12w_camera_qrcode_format_ur(m5stickv, mocker, mocker_printer):

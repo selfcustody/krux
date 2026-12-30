@@ -365,9 +365,7 @@ class MnemonicLoader(Page):
 
                     words = mnemonic_from_bytes(data_bytes).split()
                 # SeedQR format, only digits, each group of 4 a word index
-                elif len(data_bytes) in (48, 96) and all(
-                    48 <= c <= 57 for c in data_bytes  # "0" to "9"
-                ):
+                elif len(data_bytes) in (48, 96) and data_bytes.isdigit():
                     indexes = [
                         int(data_bytes[i : i + 4]) for i in range(0, len(data_bytes), 4)
                     ]
