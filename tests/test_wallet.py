@@ -2175,3 +2175,112 @@ def test_wallet_load_rejects_descriptor_m_greater_than_n(mocker, m5stickv):
     wallet = Wallet(None)
     with pytest.raises(ValueError, match="m .* exceeds n"):
         wallet.load("fake_data", 0)
+
+
+# Coldcard and Sparrow write one "Derivation:" line before each key when the
+# cosigners of a multisig wallet are on different derivation paths (#1035).
+MIXED_PATHS_MULTISIG_WALLET_DATA = """
+Name: mixed
+Policy: 2 of 3
+Format: P2WSH
+
+Derivation: m/48'/0'/0'/2'
+55F8FC5D: xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+Derivation: m/48'/0'/1'/2'
+3E15470D: xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
+
+Derivation: m/48'/0'/2'/2'
+D3A80C8B: xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
+"""
+
+MIXED_PATHS_ORIGINS = {
+    "55f8fc5d": "48h/0h/0h/2h",
+    "3e15470d": "48h/0h/1h/2h",
+    "d3a80c8b": "48h/0h/2h/2h",
+}
+
+
+def _origins_by_fingerprint(descriptor):
+    return {
+        key.origin.fingerprint.hex(): "/".join(
+            ("%dh" % (d & 0x7FFFFFFF)) if d & 0x80000000 else str(d)
+            for d in key.origin.derivation
+        )
+        for key in descriptor.keys
+    }
+
+
+def test_parse_key_value_file_per_key_derivation(m5stickv):
+    """Each Derivation line applies to the keys that follow it"""
+    from krux.wallet import parse_key_value_file
+
+    descriptor, label = parse_key_value_file(MIXED_PATHS_MULTISIG_WALLET_DATA)
+
+    assert label == "mixed"
+    assert _origins_by_fingerprint(descriptor) == MIXED_PATHS_ORIGINS
+
+
+def test_wallet_load_per_key_derivation(m5stickv):
+    """A loaded wallet keeps each cosigner's own derivation path"""
+    from krux.wallet import Wallet
+
+    wallet = Wallet(None)
+    wallet.load(MIXED_PATHS_MULTISIG_WALLET_DATA, len(MIXED_PATHS_MULTISIG_WALLET_DATA))
+
+    assert wallet.is_multisig()
+    assert _origins_by_fingerprint(wallet.descriptor) == MIXED_PATHS_ORIGINS
+
+
+def test_parse_key_value_file_derivation_shared_by_following_keys(m5stickv):
+    """A Derivation line stays in effect until the next one, even for keys
+    listed before the first Derivation line"""
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = """
+    Name: shared
+    Policy: 2 of 3
+    Format: P2WSH
+    55F8FC5D: xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+
+    Derivation: m/48'/0'/1'/2'
+    3E15470D: xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
+    D3A80C8B: xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
+    """
+
+    descriptor, label = parse_key_value_file(wallet_data)
+
+    assert label == "shared"
+    # The key listed before any Derivation line keeps the first one, as before
+    assert _origins_by_fingerprint(descriptor) == {
+        "55f8fc5d": "48h/0h/1h/2h",
+        "3e15470d": "48h/0h/1h/2h",
+        "d3a80c8b": "48h/0h/1h/2h",
+    }
+
+
+def test_parse_key_value_file_derivation_applies_until_next(m5stickv):
+    """One Derivation line covers every key below it until the next one"""
+    from krux.wallet import parse_key_value_file
+
+    wallet_data = """
+    Name: grouped
+    Policy: 2 of 3
+    Format: P2WSH
+
+    Derivation: m/48'/0'/0'/2'
+    55F8FC5D: xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
+    3E15470D: xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
+
+    Derivation: m/48'/0'/2'/2'
+    D3A80C8B: xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
+    """
+
+    descriptor, label = parse_key_value_file(wallet_data)
+
+    assert label == "grouped"
+    assert _origins_by_fingerprint(descriptor) == {
+        "55f8fc5d": "48h/0h/0h/2h",
+        "3e15470d": "48h/0h/0h/2h",
+        "d3a80c8b": "48h/0h/2h/2h",
+    }
