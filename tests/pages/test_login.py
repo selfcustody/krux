@@ -1,6 +1,8 @@
 import pytest
 from tests.pages import create_ctx, assert_not_flashed
 
+ZOO_12_WORD_MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+
 # 32 byte KEF envelope (AES-GCM, 2,097,152 iterations), above the K210
 # hardware PBKDF2 limit, so deriving its key raises ValueError on device
 KEF_ENVELOPE_OVER_ITERATION_LIMIT = (
@@ -508,6 +510,76 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
     login = Login(ctx)
     mocker.patch.object(
         QRCodeCapture, "qr_capture_loop", new=lambda self: (BINARY_MNEMONIC, QR_FORMAT)
+    )
+    login.load_key_from_qr_code()
+
+    assert ctx.wallet.key.mnemonic == MNEMONIC
+    assert ctx.input.wait_for_button.call_count == len(BTN_SEQUENCE)
+
+
+@pytest.mark.parametrize(
+    "seed_qr",
+    [
+        "123417871814150815661375189403220156058119362048",
+        "999901391610171019391278098413310856127602420628160203911717091708861236056502660800183118111075",
+        "11511022110004480756141011890284068506531045-001",
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
+        "115110221100044807561410118902840685065310450x7f",
+        "115110221100044807561410118902840685065310450o17",
+        "115110221100044807561410118902840685065310450b11",
+        "11511022110004480756141011890284068506531045_123",
+        "115110221100044807561410118902840685065310451_23",
+        "11511022110004480756141011890284068506531045 123",
+        "11511022110004480756141011890284068506531045+123",
+    ],
+    ids=[
+        "index_2048",
+        "index_9999",
+        "negative_index",
+        "letters",
+        "hex_prefix",
+        "octal_prefix",
+        "binary_prefix",
+        "leading_underscore",
+        "inner_underscore",
+        "space",
+        "plus_sign",
+    ],
+)
+def test_load_camera_qrcode_invalid_seed_qr(m5stickv, mocker, seed_qr):
+    from krux.pages.login import Login
+    from krux.pages import MENU_CONTINUE
+    from krux.qr import FORMAT_NONE
+    from krux.pages.qr_capture import QRCodeCapture
+
+    ctx = create_ctx(mocker, [])
+    login = Login(ctx)
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (seed_qr, FORMAT_NONE)
+    )
+
+    assert login.load_key_from_qr_code() == MENU_CONTINUE
+    ctx.display.flash_text.assert_called_with(
+        "Invalid mnemonic length", 248, 2000, highlight_prefix=""
+    )
+    assert ctx.wallet is None
+
+
+def test_load_12w_camera_qrcode_seedqr_last_index(m5stickv, mocker, mocker_printer):
+    from krux.pages.login import Login
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+    from krux.pages.qr_capture import QRCodeCapture
+
+    BTN_SEQUENCE = [BUTTON_ENTER, BUTTON_ENTER]
+    QR_FORMAT = FORMAT_NONE
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
+    ENCODED_MNEMONIC = "2047" * 11 + "0444"
+
+    ctx = create_ctx(mocker, BTN_SEQUENCE)
+    login = Login(ctx)
+    mocker.patch.object(
+        QRCodeCapture, "qr_capture_loop", new=lambda self: (ENCODED_MNEMONIC, QR_FORMAT)
     )
     login.load_key_from_qr_code()
 
@@ -1468,7 +1540,7 @@ def test_load_12w_from_tiny_seed(amigo, mocker, mocker_printer):
             BUTTON_ENTER,  # Load wallet
         ]
     )
-    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
     login = Login(ctx)
@@ -1590,7 +1662,7 @@ def test_customization_while_loading_wallet(amigo, mocker):
         + [BUTTON_ENTER]  # Confirm
     )
 
-    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
     login = Login(ctx)
@@ -1607,7 +1679,7 @@ def test_generated_mnemonic_wallet_options_return_to_summary(amigo, mocker):
     from krux.pages.wallet_settings import PassphraseEditor, WalletSettings
     from krux.krux_settings import Settings
 
-    mnemonic = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    mnemonic = ZOO_12_WORD_MNEMONIC
     Settings().security.hide_mnemonic = True
 
     ctx = create_ctx(mocker, [])
@@ -1670,7 +1742,7 @@ def test_loaded_mnemonic_keeps_direct_wallet_actions(amigo, mocker):
     from krux.pages.login import Login
     from krux.krux_settings import Settings
 
-    mnemonic = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    mnemonic = ZOO_12_WORD_MNEMONIC
     Settings().security.hide_mnemonic = True
 
     ctx = create_ctx(mocker, [])

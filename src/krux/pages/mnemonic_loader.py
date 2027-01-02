@@ -365,11 +365,12 @@ class MnemonicLoader(Page):
 
                     words = mnemonic_from_bytes(data_bytes).split()
                 # SeedQR format
-                elif len(data_bytes) in (48, 96):
-                    words = [
-                        WORDLIST[int(data_bytes[i : i + 4])]
-                        for i in range(0, len(data_bytes), 4)
+                elif len(data_bytes) in (48, 96) and data_bytes.isdigit():
+                    indexes = [
+                        int(data_bytes[i : i + 4]) for i in range(0, len(data_bytes), 4)
                     ]
+                    if max(indexes) < 2048:
+                        words = [WORDLIST[i] for i in indexes]
 
         if not words or (len(words) != 12 and len(words) != 24):
             self.flash_error(t("Invalid mnemonic length"))
