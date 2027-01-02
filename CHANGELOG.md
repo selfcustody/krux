@@ -8,6 +8,9 @@ Taproot signatures now use an all zero BIP-340 auxiliary value, so they differ f
 ### Improvements
   - on-device Test Suite checks ECDSA and Schnorr signatures.
 
+### Bug Fixes and Hardening
+  - TC Flash Hash at Boot can only be enabled once a Tamper Check Code is set.
+
 ### DevOps Hardening
   - embit no longer falls back to pure Python secp256k1: tests and the simulator need `uv run poe secp256k1-build`.
 
