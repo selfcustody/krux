@@ -817,6 +817,7 @@ def test_datumtool_mnemonic_text_as_bytes_is_secret(m5stickv, mocker, tdata):
 
 def test_datumtool_compact_seedqr_is_secret(m5stickv, mocker, tdata):
     from embit import bip39
+    from embit.wordlists.bip39 import WORDLIST
     from krux.pages.datum_tool import DatumTool, convert_encoding
 
     for mnemonic in (tdata.TEST_12_WORD_MNEMONIC, tdata.TEST_24_WORD_MNEMONIC):
@@ -833,6 +834,17 @@ def test_datumtool_compact_seedqr_is_secret(m5stickv, mocker, tdata):
             assert "Save to SD card" not in [
                 label for label, _ in page._build_options_menu()
             ]
+
+        digits = "".join("%04d" % WORDLIST.index(w) for w in mnemonic.split())
+        page = DatumTool(create_ctx(mocker, []))
+        page.contents = digits
+        page._analyze_contents()
+        page.contents = convert_encoding(digits, "HEX")
+        page._analyze_contents()
+        assert page.sensitive == True
+        assert "Save to SD card" not in [
+            label for label, _ in page._build_options_menu()
+        ]
 
 
 def test_datumtool__show_contents(m5stickv, mocker):
