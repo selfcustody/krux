@@ -391,8 +391,9 @@ class Home(Page):
                 return SignMessage(self.ctx).sign_message(data, qr_format, filename)
         del text  # a full copy of data for SD files, free it before signing
         if not filename and _is_seed_qr(data):
-            # a seed is never a message, and signing a CompactSeedQR as a raw
-            # hash would show the seed. SD files are picked on purpose
+            # so a SeedQR scanned by mistake is never signed, as signing a
+            # CompactSeedQR as a raw hash would show the seed. Plaintext words
+            # are not caught. SD files are picked on purpose
             self.flash_error(t("Failed to load"))
             return MENU_CONTINUE
         return self._scan_unknown(data, qr_format, filename)

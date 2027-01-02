@@ -2530,8 +2530,11 @@ def test_scan_seed_qr_is_refused(mocker, m5stickv, tdata):
     mnemonic = tdata.SINGLESIG_SIGNING_KEY.mnemonic
     compact = mnemonic_to_bytes(mnemonic)
     seed_qr = "".join("%04d" % WORDLIST.index(w) for w in mnemonic.split())
+    seed_qr_24 = "".join(
+        "%04d" % WORDLIST.index(w) for w in tdata.TEST_24_WORD_MNEMONIC.split()
+    )
     # the loaded seed, any other seed, and a binary hash of the same size
-    for data in (compact, compact.decode("latin-1"), seed_qr, b"\xff" * 32):
+    for data in (compact, compact.decode("latin-1"), seed_qr, seed_qr_24, b"\xff" * 32):
         ctx, home, sign_message, _, _ = _scan_home(mocker, tdata)
         _patch_camera(mocker, data, FORMAT_NONE)
 

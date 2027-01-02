@@ -9,7 +9,7 @@ Load anything Krux can act on by scanning a QR code or by selecting a file from 
 - A *PSBT* is previewed and signed, see [PSBT](#psbt).
 - A `signmessage` request from your coordinator is signed at the requested address, see [Message](#message).
 - A wallet *output descriptor* (including JSON exports, BlueWallet / Coldcard key-value files and `crypto-output` / `crypto-account` / `bytes` UR QR codes) opens the same screen as `Wallet -> Wallet Descriptor`.
-- A Bitcoin *address* (or a `bitcoin:` URI) is shown as a QR code, then Krux asks if you want to check that it belongs to your wallet. If you confirm, it searches your receive and change addresses, and the result says which one matched. Multisig and miniscript wallets need their descriptor loaded first. You can also use this to show the QR of someone you want to send coins to back to your coordinator.
+- A Bitcoin *address* (or a `bitcoin:` URI) is shown as a QR code, then Krux asks if you want to check that it belongs to your wallet. If you confirm, it searches your receive and change addresses, and the result says which one matched. Multisig and miniscript wallets need their descriptor loaded first.
 
 Anything else could be a message, a hash, or encoded or encrypted data, so Krux asks what to do with it:
 
