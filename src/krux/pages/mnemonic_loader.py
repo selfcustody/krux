@@ -312,7 +312,7 @@ class MnemonicLoader(Page):
 
     def load_key_from_qr_code(self):
         """Handler for the 'via qr code' menu item"""
-        from krux.pages.qr_capture import QRCodeCapture
+        from krux.pages.qr_capture import QRCodeCapture, seed_qr_bytes
         from krux.pages.encryption_ui import decrypt_kef
 
         qr_capture = QRCodeCapture(self.ctx)
@@ -346,18 +346,7 @@ class MnemonicLoader(Page):
                 pass
 
             if not words:
-                data_bytes = ""
-                try:
-                    data_bytes = (
-                        data.encode("latin-1") if isinstance(data, str) else data
-                    )
-                except:
-                    try:
-                        data_bytes = (
-                            data.encode("shift-jis") if isinstance(data, str) else data
-                        )
-                    except:
-                        pass
+                data_bytes = seed_qr_bytes(data)
 
                 # CompactSeedQR format
                 if len(data_bytes) in (16, 32):

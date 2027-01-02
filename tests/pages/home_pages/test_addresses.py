@@ -1,5 +1,5 @@
-from tests.pages.home_pages.test_home import tdata, create_ctx
-from tests.pages import flashed
+from tests.pages.home_pages.test_home import tdata, create_ctx, _patch_camera
+from tests.pages import drawn, flashed
 
 # fortdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH
 DESCRIPTOR_SINGLESIG_ACTION_WITHOUT_CHANGE = b"wpkh([e0c595c5/84h/1h/0h]tpubDCberYHnzBMaKUa34hXGTNXECt9bKprGKtqYt2Bm4qGFK3bqMkMA6KxRR1kPPSh73QoX6LtmsArgNYXRw8HnkWwc8ywf7Ru6XcxRnJo9HfW/2/*)#33em82t2"
@@ -284,7 +284,6 @@ def test_verify_address_highlight(mocker, m5stickv, tdata):
     from krux.wallet import Wallet
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.qr import FORMAT_PMOFN
-    from krux.format import format_address
 
     cases = [
         # 1 - Single-sig, not loaded, owned address, search successful
@@ -1017,16 +1016,13 @@ def test_addresses_menu_scan_only_without_key(mocker, m5stickv, tdata):
 def test_scan_address_without_key(mocker, m5stickv, tdata):
     from krux.pages import MENU_CONTINUE
     from krux.pages.home_pages.addresses import Addresses
-    from krux.pages.qr_capture import QRCodeCapture
     from krux.input import BUTTON_ENTER
     from krux.qr import FORMAT_NONE, FORMAT_PMOFN
     from tests.pages import assert_not_flashed
 
     def scan(data, qr_format, btn_seq=()):
         ctx = create_ctx(mocker, list(btn_seq), _watch_only_wallet(tdata))
-        mocker.patch.object(
-            QRCodeCapture, "qr_capture_loop", new=lambda self: (data, qr_format)
-        )
+        _patch_camera(mocker, data, qr_format)
         assert Addresses(ctx).scan_address() == MENU_CONTINUE
         assert ctx.input.wait_for_button.call_count == len(btn_seq)
         return ctx
@@ -1035,10 +1031,7 @@ def test_scan_address_without_key(mocker, m5stickv, tdata):
     ctx = scan(
         "bc1qrhjqrz2d9tdym3p2r9m2vwzn2sn2yl6k5m357y", FORMAT_NONE, [BUTTON_ENTER] * 3
     )
-    assert any(
-        "Receive 0." in str(call) and "is a valid address!" in str(call)
-        for call in ctx.display.draw_centered_text.call_args_list
-    )
+    assert drawn(ctx, "Receive 0.", "is a valid address!")
 
     # user left the scanner
     assert_not_flashed(scan(None, None), "Failed to load")
@@ -1067,10 +1060,7 @@ def test_verify_address_direct(mocker, m5stickv, tdata):
     addresses_ui = Addresses(ctx)
 
     assert addresses_ui.verify_address(addr) == MENU_CONTINUE
-    assert any(
-        "is a valid address!" in str(call)
-        for call in ctx.display.draw_centered_text.call_args_list
-    )
+    assert drawn(ctx, "is a valid address!")
 
     ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_12_WORD_KEY))
     assert Addresses(ctx).verify_address("bc1 nonsense") == MENU_CONTINUE
@@ -1104,10 +1094,7 @@ def test_verify_address_searches_change(mocker, m5stickv, tdata):
 
     ctx = create_ctx(mocker, [BUTTON_ENTER] * 3, wallet)
     Addresses(ctx).verify_address(change_addr)
-    assert any(
-        "Change 3." in str(call) and "is a valid address!" in str(call)
-        for call in ctx.display.draw_centered_text.call_args_list
-    )
+    assert drawn(ctx, "Change 3.", "is a valid address!")
 
 
 def test_verify_address_both_branches_count_and_highlight(mocker, m5stickv, tdata):
@@ -1145,6 +1132,7 @@ def test_verify_address_both_branches_count_and_highlight(mocker, m5stickv, tdat
 
 def test_export_address_without_key(mocker, m5stickv, tdata):
     # Tools > Descriptor Addresses loads a descriptor with no key
+    from krux.pages.file_operations import SaveFile
     from krux.pages.home_pages.addresses import Addresses
     from krux.input import BUTTON_ENTER, BUTTON_PAGE_PREV
     from krux.wallet import Wallet
@@ -1162,10 +1150,7 @@ def test_export_address_without_key(mocker, m5stickv, tdata):
     wallet.key = None
     ctx = create_ctx(mocker, btn_seq, wallet, None)
     mocker.patch("os.listdir", return_value=[])
-    set_filename = mocker.spy(
-        __import__("krux.pages.file_operations", fromlist=["SaveFile"]).SaveFile,
-        "set_filename",
-    )
+    set_filename = mocker.spy(SaveFile, "set_filename")
 
     m = mock_open()
     with patch("builtins.open", m):

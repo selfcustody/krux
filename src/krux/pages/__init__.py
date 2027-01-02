@@ -565,6 +565,10 @@ class Page:
         except Exception:
             return False
 
+    def sd_menu_item(self, label, action):
+        """List with a menu item that needs an SD card, empty without a card"""
+        return [(label, action)] if self.has_sd_card() else []
+
     def shutdown(self):
         """Handler for the 'shutdown' menu item"""
         if self.prompt(t("Are you sure?"), self.ctx.display.height() // 2):

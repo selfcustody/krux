@@ -1,7 +1,8 @@
 import pytest
 from tests.shared_mocks import MockPrinter
-from tests.pages import create_ctx, assert_not_flashed, flashed
+from tests.pages import create_ctx, assert_not_flashed, drawn, flashed
 from tests.test_psbt import tdata as psbt_tdata
+from tests.test_wallet import tdata as wallet_tdata
 
 
 @pytest.fixture
@@ -153,22 +154,6 @@ def tdata(mocker):
     # Use the command below on linux to see the binary PSBT as BASE64
     # base64 binary.psbt | tr -d '\n\r'
 
-    BLUEWALLET_MULTISIG_FILE = """# BlueWallet Multisig setup file
-Name: BlueWallet Multisig Wallet
-Policy: 2 of 3
-Derivation: m/48'/0'/0'/2'
-Format: P2WSH
-
-55f8fc5d:
-xpub6EKmKYGYc1WY6t9d3d9SksR8keSaPZbFa6tqsGiH4xVxx8d2YyxSX7WG6yXEX3CmG54dPCxaapDw1XsjwCmfoqP7tbsAeqMVfKvqSAu4ndy
-
-3e15470d:
-xpub6F2P6Pz5KLPgCc6pTBd2xxCunaSYWc8CdkL28W5z15pJrN3aCYY7mCUAkCMtqrgT2wdhAGgRnJxAkCCUpGKoXKxQ57yffEGmPwtYA3DEXwu
-
-d3a80c8b:
-xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3tyzpJGxhd5geaXoQ68jGz2M6dfh2zJrUv
-"""
-
     return namedtuple(
         "TestData",
         [
@@ -225,7 +210,6 @@ xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3ty
             "P2WSH_PSBT_B64",
             "SIGNED_P2WSH_PSBT_B64",
             "P2WPKH_HIGH_FEE_PSBT",
-            "BLUEWALLET_MULTISIG_FILE",
         ],
     )(
         TEST_12_WORD_MNEMONIC,
@@ -281,7 +265,6 @@ xpub6FKYY6y3oVi7ihSCszFKRSeZj5SzrfSsUFXhKqjMV4iigrLhxwMX3mrjioNyLTZ5iD3u4wU9S3ty
         P2WSH_PSBT_B64,
         SIGNED_P2WSH_PSBT_B64,
         P2WPKH_HIGH_FEE_PSBT,
-        BLUEWALLET_MULTISIG_FILE,
     )
 
 
@@ -1166,7 +1149,6 @@ def test_psbt_warnings(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.sd_card import (
         PSBT_FILE_EXTENSION,
-        B64_FILE_EXTENSION,
         SIGNED_FILE_SUFFIX,
     )
     from krux.settings import THIN_SPACE
@@ -1283,7 +1265,6 @@ def test_psbt_warnings_taproot_miniscript(mocker, m5stickv, psbt_tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.sd_card import (
         PSBT_FILE_EXTENSION,
-        B64_FILE_EXTENSION,
         SIGNED_FILE_SUFFIX,
     )
     from krux.settings import THIN_SPACE
@@ -1492,7 +1473,7 @@ def test_sign_review_3_times(mocker, m5stickv, tdata):
 def test_sign_cancel_zeroes_fingerprint(mocker, m5stickv, tdata):
     from krux.pages.home_pages.home import Home
     from krux.wallet import Wallet
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE
+    from krux.input import BUTTON_PAGE
     from krux.qr import FORMAT_PMOFN, FORMAT_NONE
     from krux.pages.qr_capture import QRCodeCapture
 
@@ -1576,7 +1557,6 @@ def test_sign_p2tr_zeroes_fingerprint(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.sd_card import (
         PSBT_FILE_EXTENSION,
-        B64_FILE_EXTENSION,
         SIGNED_FILE_SUFFIX,
     )
 
@@ -2113,7 +2093,8 @@ def test_scan_dispatches_message_from_sd(mocker, m5stickv, tdata):
     home.sign_psbt.assert_not_called()
 
 
-def test_scan_sd_read_oserror(mocker, m5stickv, tdata):
+@pytest.mark.parametrize("error", [OSError, MemoryError])
+def test_scan_sd_read_error(mocker, m5stickv, tdata, error):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.pages import MENU_CONTINUE
 
@@ -2122,23 +2103,7 @@ def test_scan_sd_read_oserror(mocker, m5stickv, tdata):
     )
     _patch_sd(mocker, "note.txt")
     mocker.patch("krux.pages.home_pages.home._is_psbt_file", return_value=False)
-    mocker.patch("krux.sd_card.SDHandler.read_binary", side_effect=OSError)
-
-    assert home.scan() == MENU_CONTINUE
-    assert flashed(ctx, "Failed to load")
-    sign_message.assert_not_called()
-
-
-def test_scan_sd_read_memoryerror(mocker, m5stickv, tdata):
-    from krux.input import BUTTON_ENTER, BUTTON_PAGE
-    from krux.pages import MENU_CONTINUE
-
-    ctx, home, sign_message = _sign_home(
-        mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
-    )
-    _patch_sd(mocker, "big.bmp")
-    mocker.patch("krux.pages.home_pages.home._is_psbt_file", return_value=False)
-    mocker.patch("krux.sd_card.SDHandler.read_binary", side_effect=MemoryError)
+    mocker.patch("krux.sd_card.SDHandler.read_binary", side_effect=error)
 
     assert home.scan() == MENU_CONTINUE
     assert flashed(ctx, "Failed to load")
@@ -2360,7 +2325,6 @@ def test_scan_back_returns_continue_without_flash(mocker, m5stickv, tdata):
 
 def test_scan_address_with_trailing_newline_is_stripped(mocker, m5stickv, tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
-    from krux.qr import FORMAT_NONE
 
     ctx, home, sign_message, _, verify_address = _scan_home(
         mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
@@ -2372,19 +2336,20 @@ def test_scan_address_with_trailing_newline_is_stripped(mocker, m5stickv, tdata)
     sign_message.assert_not_called()
 
 
-def test_scan_dispatches_key_value_descriptor_file(mocker, m5stickv, tdata):
+def test_scan_dispatches_key_value_descriptor_file(
+    mocker, m5stickv, tdata, wallet_tdata
+):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
     from krux.qr import FORMAT_NONE
 
     ctx, home, sign_message, load_wallet, _ = _scan_home(
         mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER], True
     )
-    _patch_sd(mocker, "w.txt", tdata.BLUEWALLET_MULTISIG_FILE.encode())
+    wallet_file = wallet_tdata.BLUEWALLET_MULTISIG_WALLET_DATA
+    _patch_sd(mocker, "w.txt", wallet_file.encode())
 
     home.scan()
-    load_wallet.assert_called_once_with(
-        tdata.BLUEWALLET_MULTISIG_FILE, FORMAT_NONE, True
-    )
+    load_wallet.assert_called_once_with(wallet_file, FORMAT_NONE, True)
     sign_message.assert_not_called()
 
 
@@ -2396,29 +2361,21 @@ def test_scan_descriptor_lookalike_shows_error(mocker, m5stickv, tdata):
     _patch_camera(mocker, "tr(y) again", FORMAT_NONE)
 
     home.scan()
-    assert any(
-        "Invalid wallet:" in str(call)
-        for call in ctx.display.draw_centered_text.call_args_list
-    )
+    assert drawn(ctx, "Invalid wallet:")
     sign_message.assert_not_called()
 
 
-def test_scan_bad_key_value_file_shows_error(mocker, m5stickv, tdata):
+def test_scan_bad_key_value_file_shows_error(mocker, m5stickv, tdata, wallet_tdata):
     from krux.input import BUTTON_ENTER, BUTTON_PAGE
-    from krux.qr import FORMAT_NONE
 
-    bad = tdata.BLUEWALLET_MULTISIG_FILE.replace("Format: P2WSH", "Format: P2TR")
-    assert bad != tdata.BLUEWALLET_MULTISIG_FILE
+    bad = wallet_tdata.BLUEWALLET_MULTISIG_WALLET_DATA_INVALID_SCRIPT
     ctx, home, sign_message = _sign_home(
         mocker, tdata, [BUTTON_PAGE, BUTTON_ENTER, BUTTON_ENTER], True
     )
     _patch_sd(mocker, "w.txt", bad.encode())
 
     home.scan()
-    assert any(
-        "Invalid wallet:" in str(call)
-        for call in ctx.display.draw_centered_text.call_args_list
-    )
+    assert drawn(ctx, "Invalid wallet:")
     sign_message.assert_not_called()
 
 

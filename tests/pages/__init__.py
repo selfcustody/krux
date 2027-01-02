@@ -40,6 +40,14 @@ def flashed(ctx, text):
     )
 
 
+def drawn(ctx, *texts):
+    """True if one centered text with all `texts` was drawn on the mocked display"""
+    return any(
+        all(text in str(call) for text in texts)
+        for call in ctx.display.draw_centered_text.call_args_list
+    )
+
+
 def assert_not_flashed(ctx, text):
     """Asserts `text` was never flashed on the mocked display"""
     assert not flashed(ctx, text), "unexpected flash: %s" % text

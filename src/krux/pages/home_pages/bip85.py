@@ -151,10 +151,9 @@ class Bip85(Page):
                     lambda: self._base64_password_qr(password, t("Base64 Password")),
                 ),
             ]
-            if self.has_sd_card():
-                menu_items.append(
-                    (t("Save to SD card"), lambda: self._save_b64_pwd_to_sd(info))
-                )
+            menu_items += self.sd_menu_item(
+                t("Save to SD card"), lambda: self._save_b64_pwd_to_sd(info)
+            )
             self.ctx.display.clear()
             info_len = self.ctx.display.draw_hcentered_text(
                 info, info_box=True, highlight_prefix=":"

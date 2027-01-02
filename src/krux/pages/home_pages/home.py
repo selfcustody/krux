@@ -115,14 +115,9 @@ def _is_seed_qr(data):
     text count, so a binary hash is refused too"""
     if len(data) > 96:
         return False
-    if isinstance(data, str):
-        try:
-            data = data.encode("latin-1")
-        except:
-            try:
-                data = data.encode("shift-jis")
-            except:
-                return False
+    from krux.pages.qr_capture import seed_qr_bytes
+
+    data = seed_qr_bytes(data)
     if len(data) in (16, 32):
         return not all(32 <= b < 127 for b in data)
     if len(data) not in (48, 96):
@@ -351,8 +346,8 @@ class Home(Page):
         if _is_psbt_file(filename):
             return self.sign_psbt(None, FORMAT_NONE, filename)
         try:
-            with SDHandler() as sd:
-                data = sd.read_binary(filename)
+            # no "with": load_file just mounted the card, a remount is slow
+            data = SDHandler().read_binary(filename)
         except (OSError, MemoryError):
             # MemoryError: any file can be picked, the file may not fit in RAM
             gc.collect()
@@ -411,10 +406,9 @@ class Home(Page):
 
             return SignMessage(self.ctx).sign_message(data, qr_format, filename)
         if index == 1:
-            from krux.pages.datum_tool import view_datum
+            from krux.pages.datum_tool import datum_page
 
-            title = filename.split("/")[-1] if filename else "QR Contents"
-            return view_datum(self.ctx, data, title, strip_newline=bool(filename))
+            return datum_page(self.ctx, data, filename).view_contents()
         return MENU_CONTINUE
 
     def _scan_descriptor(self, wallet_data, qr_format, persisted):
@@ -426,9 +420,7 @@ class Home(Page):
         items = [
             (t("Review Again"), lambda: None),
             (t("Sign to QR code"), lambda: None),
-        ]
-        if self.has_sd_card():
-            items.append((t("Sign to SD card"), lambda: None))
+        ] + self.sd_menu_item(t("Sign to SD card"), lambda: None)
         submenu = Menu(self.ctx, items, back_status=lambda: None)
         index, _ = submenu.run_loop()
 

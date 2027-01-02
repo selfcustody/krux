@@ -40,46 +40,35 @@ EXPORT_ADDRESS_LIMIT = SCAN_ADDRESS_LIMIT * 100
 class Addresses(Page):
     """UI to list, export and verify wallet addresses"""
 
+    def _descriptor_missing(self):
+        """True, and says so, if addresses need a descriptor that is not loaded"""
+        wallet = self.ctx.wallet
+        if wallet.is_loaded() or not (wallet.is_multisig() or wallet.is_miniscript()):
+            return False
+        self.flash_error(t("Please load a wallet output descriptor"))
+        return True
+
     def addresses_menu(self):
         """Handler for the 'address' menu item"""
         # only show address for single-sig or multisig with wallet output descriptor loaded
-        if not self.ctx.wallet.is_loaded() and (
-            self.ctx.wallet.is_multisig() or self.ctx.wallet.is_miniscript()
-        ):
-            self.flash_error(t("Please load a wallet output descriptor"))
+        if self._descriptor_missing():
             return MENU_CONTINUE
 
         items = []
         if self.ctx.wallet.key is None:
             items.append((t("Scan Address"), self.scan_address))
-        items += [
-            (t("Receive"), self.list_address_type),
-            (
-                t("Change"),
-                (
-                    None
-                    if not self.ctx.wallet.has_change_addr()
-                    else lambda: self.list_address_type(1)
-                ),
-            ),
-        ]
-        if self.has_sd_card():
-            items.append(
-                (
-                    t("Export Addresses"),
-                    lambda: self._receive_change_menu(self.export_address),
-                )
-            )
+        items += self._receive_change_items(self.list_address_type)
+        items += self.sd_menu_item(
+            t("Export Addresses"),
+            lambda: self._receive_change_menu(self.export_address),
+        )
         submenu = Menu(self.ctx, items)
         submenu.run_loop()
         return MENU_CONTINUE
 
     def list_address_type(self, addr_type=0):
         """Handler for the 'receive addresses' or 'change addresses' menu item"""
-        if not self.ctx.wallet.is_loaded() and (
-            self.ctx.wallet.is_multisig() or self.ctx.wallet.is_miniscript()
-        ):
-            self.flash_error(t("Please load a wallet output descriptor"))
+        if self._descriptor_missing():
             return MENU_CONTINUE
 
         loading_txt = (
@@ -179,22 +168,15 @@ class Addresses(Page):
 
         return MENU_CONTINUE
 
+    def _receive_change_items(self, callback):
+        has_change = self.ctx.wallet.has_change_addr()
+        return [
+            (t("Receive"), callback),
+            (t("Change"), (lambda: callback(1)) if has_change else None),
+        ]
+
     def _receive_change_menu(self, callback):
-        submenu = Menu(
-            self.ctx,
-            [
-                (t("Receive"), callback),
-                (
-                    t("Change"),
-                    (
-                        None
-                        if not self.ctx.wallet.has_change_addr()
-                        else lambda: callback(1)
-                    ),
-                ),
-            ],
-        )
-        submenu.run_loop()
+        Menu(self.ctx, self._receive_change_items(callback)).run_loop()
         return MENU_CONTINUE
 
     def export_address(self, addr_type=0):
@@ -262,7 +244,7 @@ class Addresses(Page):
         except OSError:
             self.flash_text(t("SD card not detected."))
 
-    def _scan_highlight_addr(self, result_message, addr_block=0):
+    def _scan_highlight_addr(self, result_message, addr_block):
         """Highlights the address in result_message, the addr_block-th group
         of lines (groups are split by empty lines)"""
         from krux.pages.utils import Utils
@@ -337,10 +319,7 @@ class Addresses(Page):
 
         self.show_address(data, title=format_address(addr), quick_exit=True)
 
-        if not self.ctx.wallet.is_loaded() and (
-            self.ctx.wallet.is_multisig() or self.ctx.wallet.is_miniscript()
-        ):
-            self.flash_error(t("Please load a wallet output descriptor"))
+        if self._descriptor_missing():
             return MENU_CONTINUE
 
         self.ctx.display.clear()

@@ -61,11 +61,9 @@ class PubkeyView(Page):
         def _pub_key_text(version):
             from krux.themes import theme
 
-            pub_text_menu_items = []
-            if self.has_sd_card():
-                pub_text_menu_items.append(
-                    (t("Save to SD card"), lambda: _save_xpub_to_sd(version))
-                )
+            pub_text_menu_items = self.sd_menu_item(
+                t("Save to SD card"), lambda: _save_xpub_to_sd(version)
+            )
             full_pub_key = self.ctx.wallet.key.account_pubkey_str(version)
             info_text = (
                 "\n\n"

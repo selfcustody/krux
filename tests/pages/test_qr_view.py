@@ -474,7 +474,7 @@ def test_qr_menu_save_item(amigo, mocker):
     import pytest
     from krux.pages import qr_view
     from krux.input import BUTTON_ENTER
-    from tests.pages import capture_menus, menu_labels, MenuCaptured
+    from tests.pages import capture_menus, MenuCaptured
 
     for has_sd, allow_export, shown, enabled in [
         (False, True, False, None),
