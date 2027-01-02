@@ -630,3 +630,22 @@ def test_bip85_base64_password_derivation(mocker, amigo, tdata):
                 save_as_binary=False,
             )
         case_num += 1
+
+
+def test_bip85_password_hides_save_without_sd(mocker, amigo, tdata):
+    import pytest
+    from krux.pages.home_pages import bip85
+    from krux.wallet import Wallet
+    from tests.pages import capture_menus, menu_labels, MenuCaptured
+
+    ctx = create_ctx(mocker, [], Wallet(tdata.SINGLESIG_12_WORD_KEY))
+    page = bip85.Bip85(ctx)
+    mocker.patch.object(page, "has_sd_card", return_value=False)
+    mocker.patch(
+        "krux.pages.utils.Utils.capture_index_from_keypad", side_effect=[0, 21]
+    )
+    menus = capture_menus(mocker, bip85)
+
+    with pytest.raises(MenuCaptured):
+        page._derive_base64_password()
+    assert menu_labels(menus[-1]) == ["QR Code"]

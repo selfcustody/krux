@@ -293,3 +293,15 @@ def qr_str_to_bytes(qr_result):
     # assume it's really a utf-8 str
     # print(__name__, "falling off, returning", type(qr_result))
     return qr_result
+
+
+def seed_qr_bytes(data):
+    """Returns scanned SeedQR data as bytes, empty if it can't be encoded"""
+    if not isinstance(data, str):
+        return data
+    for charset in ("latin-1", "shift-jis"):
+        try:
+            return data.encode(charset)
+        except:
+            pass
+    return b""

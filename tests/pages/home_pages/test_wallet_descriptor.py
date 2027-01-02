@@ -229,7 +229,6 @@ def test_wallet_load_fails_on_encrypted_non_ascii_bytes(mocker, m5stickv, tdata)
 
     btn_seq = [
         BUTTON_ENTER,  # confirm load
-        BUTTON_ENTER,  # go load from camera
         BUTTON_ENTER,  # confirm decrypt
         BUTTON_ENTER,  # type key
         BUTTON_ENTER,  # enter "a"
@@ -261,7 +260,6 @@ def test_load_desc_without_change(mocker, m5stickv, tdata):
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor?
-        BUTTON_ENTER,  # Load from camera menu item
         BUTTON_ENTER,  # Could not determine change Proceed anyway?
         BUTTON_ENTER,  # Load?
     ]
@@ -369,7 +367,6 @@ def test_loading_miniscript_descriptors(mocker, amigo, wallet_tdata):
             wallet_tdata.LIANA_MINISCRIPT_DESCRIPTOR,
             [
                 BUTTON_ENTER,  # Load? Yes
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Accept
             ],
         ),
@@ -378,7 +375,6 @@ def test_loading_miniscript_descriptors(mocker, amigo, wallet_tdata):
             wallet_tdata.LIANA_MINISCRIPT_DESCRIPTOR,
             [
                 BUTTON_ENTER,  # Load? Yes
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Accept
             ],
         ),
@@ -387,7 +383,6 @@ def test_loading_miniscript_descriptors(mocker, amigo, wallet_tdata):
             TRIDENT_DESCRIPTOR,
             [
                 BUTTON_ENTER,  # Load? Yes
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # To next page
                 BUTTON_ENTER,  # To next page
                 BUTTON_ENTER,  # To next page
@@ -399,7 +394,6 @@ def test_loading_miniscript_descriptors(mocker, amigo, wallet_tdata):
             wallet_tdata.LIANA_TAPROOT_MINISCRIPT_DESCRIPTOR,
             [
                 BUTTON_ENTER,  # Load? Yes
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # Accept
             ],
         ),
@@ -408,7 +402,6 @@ def test_loading_miniscript_descriptors(mocker, amigo, wallet_tdata):
             wallet_tdata.LIANA_TAP_EXPANDING_MINISCRIPT_DESCRIPTOR,
             [
                 BUTTON_ENTER,  # Load? Yes
-                BUTTON_ENTER,  # Load from camera
                 BUTTON_ENTER,  # To next page
                 BUTTON_ENTER,  # Accept
             ],
@@ -446,7 +439,6 @@ def test_policy_mismatch_singlesig_to_multisig_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (singlesig -> multisig)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -532,7 +524,6 @@ def test_policy_mismatch_singlesig_to_miniscript_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (singlesig -> miniscript)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -580,7 +571,6 @@ def test_policy_mismatch_singlesig_to_taproot_miniscript_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (singlesig -> miniscript)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -631,7 +621,6 @@ def test_policy_mismatch_multisig_to_singlesig_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (multisig -> singlesig)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -678,7 +667,6 @@ def test_policy_mismatch_multisig_to_miniscript_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (multisig -> miniscript)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -726,7 +714,6 @@ def test_policy_mismatch_miniscript_to_singlesig_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept policy change (miniscript -> singlesig)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -776,7 +763,6 @@ def test_network_mismatch_mainnet_to_testnet_accept(mocker, m5stickv, tdata):
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept network change (mainnet -> testnet)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -866,7 +852,6 @@ def test_script_type_mismatch_p2wpkh_to_p2tr_accept(
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept script type change (P2WPKH -> P2TR)
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -918,7 +903,6 @@ def test_combined_policy_and_network_mismatch_accept(mocker, m5stickv, tdata):
 
     btn_seq = [
         BUTTON_ENTER,  # Load wallet descriptor? Yes
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Accept combined policy + network change
         BUTTON_ENTER,  # Accept wallet load
     ]
@@ -963,7 +947,6 @@ def test_wallet_load_camera_back_is_silent(mocker, m5stickv, tdata):
 
     btn_seq = [
         BUTTON_ENTER,  # confirm load
-        BUTTON_ENTER,  # select "Load from camera"
     ]
 
     wallet = Wallet(tdata.SINGLESIG_12_WORD_KEY)
@@ -1004,7 +987,6 @@ def test_load_key_value_file_without_name(
 
     btn_seq = [
         BUTTON_ENTER,  # Wallet output descriptor not found. Load?
-        BUTTON_ENTER,  # Load from camera
         BUTTON_ENTER,  # Load?
     ]
     ctx = create_ctx(mocker, btn_seq, Wallet(getattr(wallet_tdata, key_name)))
@@ -1027,3 +1009,26 @@ def test_load_key_value_file_without_name(
     assert ctx.wallet.label == "2 of 3 multisig"
     ctx.display.draw_hcentered_text.assert_any_call("2 of 3 multisig", mocker.ANY)
     assert ctx.input.wait_for_button.call_count == len(btn_seq)
+
+
+def test_load_wallet_direct(mocker, m5stickv, tdata):
+    """load_wallet works on already loaded data, without any loading step"""
+    from krux.pages import MENU_CONTINUE
+    from krux.pages.home_pages.wallet_descriptor import WalletDescriptor
+    from krux.wallet import Wallet
+    from krux.input import BUTTON_ENTER
+    from krux.qr import FORMAT_NONE
+
+    btn_seq = [
+        BUTTON_ENTER,  # Could not determine change Proceed anyway?
+        BUTTON_ENTER,  # Load?
+    ]
+    ctx = create_ctx(mocker, btn_seq, Wallet(tdata.SINGLESIG_ACTION_KEY_TEST_P2WPKH))
+    descriptor = "wpkh([e0c595c5/84h/1h/0h]tpubDCberYHnzBMaKUa34hXGTNXECt9bKprGKtqYt2Bm4qGFK3bqMkMA6KxRR1kPPSh73QoX6LtmsArgNYXRw8HnkWwc8ywf7Ru6XcxRnJo9HfW/2/*)#33em82t2"
+    assert not ctx.wallet.is_loaded()
+
+    result = WalletDescriptor(ctx).load_wallet(descriptor, FORMAT_NONE, True)
+
+    assert result == MENU_CONTINUE
+    assert ctx.wallet.is_loaded()
+    assert ctx.wallet.persisted

@@ -2,6 +2,7 @@ include _load-12-word-mnemonic.txt
 
 # Navigate to Mnemonic Plain Text QR print promt
 # Wait after each press so a press is not lost while the next page loads
+x2 press BUTTON_C
 press BUTTON_A
 wait 0.5
 press BUTTON_A

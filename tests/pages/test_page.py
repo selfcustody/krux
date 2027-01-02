@@ -762,3 +762,24 @@ def test_has_sd_card_handles_errors_and_propagates_signals(
     mocker.patch("krux.pages.SDHandler", side_effect=KeyboardInterrupt)
     with pytest.raises(KeyboardInterrupt):
         page.has_sd_card()
+
+
+def test_load_method_skips_menu_without_sd(mocker, m5stickv, mock_page_cls):
+    from krux.pages import LOAD_FROM_CAMERA
+
+    ctx = create_ctx(mocker, [])
+    page = mock_page_cls(ctx)
+    mocker.patch.object(page, "has_sd_card", return_value=False)
+    assert page.load_method() == LOAD_FROM_CAMERA
+    ctx.input.wait_for_button.assert_not_called()
+
+
+def test_load_method_shows_menu_with_sd(mocker, m5stickv, mock_page_cls):
+    from krux.pages import LOAD_FROM_SD
+    from krux.input import BUTTON_PAGE, BUTTON_ENTER
+
+    ctx = create_ctx(mocker, [BUTTON_PAGE, BUTTON_ENTER])
+    page = mock_page_cls(ctx)
+    mocker.patch.object(page, "has_sd_card", return_value=True)
+    assert page.load_method() == LOAD_FROM_SD
+    assert ctx.input.wait_for_button.call_count == 2

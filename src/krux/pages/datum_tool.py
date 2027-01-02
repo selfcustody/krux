@@ -309,6 +309,23 @@ def detect_encodings(str_data, verify=True):
     return encodings
 
 
+def datum_page(ctx, contents, filename="", title="QR Contents"):
+    """Datum Tool page for contents, as str when they are text. Files drop
+    their trailing newline so encodings like hex are still detected"""
+    if isinstance(contents, bytes):
+        try:
+            contents = contents.decode()
+        except:
+            pass
+    if filename:
+        title = filename.split("/")[-1]
+        if contents[-1:] == "\n":
+            contents = contents[:-1]
+    page = DatumTool(ctx)
+    page.contents, page.title = contents, title
+    return page
+
+
 class DatumToolMenu(Page):
     """Krux Datum Tool Menu"""
 
@@ -341,14 +358,8 @@ class DatumToolMenu(Page):
             title += ", UR:" + contents.type
             contents = urobj_to_data(contents)
 
-        if isinstance(contents, bytes):
-            try:
-                contents = contents.decode()
-            except:
-                pass
-
-        page = DatumTool(self.ctx)
-        page.contents, page.title = contents, title
+        page = datum_page(self.ctx, contents, title=title)
+        del contents  # free the undecoded copy while the page is open
         return page.view_contents()
 
     def text_entry(self):
@@ -377,9 +388,7 @@ class DatumToolMenu(Page):
             self.flash_error(t("Failed to load"))
             return MENU_CONTINUE
 
-        page = DatumTool(self.ctx)
-        page.contents, page.title = text, t("Custom Text")
-        return page.view_contents()
+        return datum_page(self.ctx, text, title=t("Custom Text")).view_contents()
 
     def read_file(self):
         """Handler for the 'Read File' menu item"""
@@ -394,18 +403,8 @@ class DatumToolMenu(Page):
         self.ctx.display.clear()
         self.ctx.display.draw_centered_text(t("Processing…"))
 
-        # utils.load_file() always returns binary
-        try:
-            contents = contents.decode()
-            if contents[-1:] == "\n":
-                contents = contents[:-1]
-        except:
-            pass
-
-        page = DatumTool(self.ctx)
-        page.contents = contents
-        # pylint: disable=C0207
-        page.title = filename.split("/")[-1]
+        page = datum_page(self.ctx, contents, filename)
+        del contents  # free the undecoded copy while the page is open
         return page.view_contents()
 
 

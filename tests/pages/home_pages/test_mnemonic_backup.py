@@ -531,7 +531,7 @@ def test_mnemonic_encrypted_qr(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # See QrCode and exit
                 BUTTON_ENTER,  # Select 'Return to QR Viewer'
                 BUTTON_ENTER,  # See QrCode and exit
-                *([BUTTON_PAGE] * 3),  # Move 'Print as QR'
+                *([BUTTON_PAGE] * 2),  # Move 'Print as QR' (no SD item)
                 BUTTON_ENTER,  # Select 'Print as QR'
                 BUTTON_ENTER,  # Confirm 'Print as QR thermal/adafruit'
                 BUTTON_ENTER,  # See QrCode and exit
@@ -559,7 +559,7 @@ def test_mnemonic_encrypted_qr(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # See QrCode and exit
                 BUTTON_ENTER,  # Select 'Return to QR Viewer'
                 BUTTON_ENTER,  # See QrCode and exit
-                *([BUTTON_PAGE] * 3),  # Move 'Print as QR'
+                *([BUTTON_PAGE] * 2),  # Move 'Print as QR' (no SD item)
                 BUTTON_ENTER,  # Select 'Print as QR'
                 BUTTON_ENTER,  # Confirm 'Print as QR thermal/adafruit'
                 BUTTON_ENTER,  # See QrCode and exit
@@ -587,7 +587,7 @@ def test_mnemonic_encrypted_qr(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # See QrCode and exit
                 BUTTON_ENTER,  # Select 'Return to QR Viewer'
                 BUTTON_ENTER,  # See QrCode and exit
-                *([BUTTON_PAGE] * 3),  # Move to 'Print as QR'
+                *([BUTTON_PAGE] * 2),  # Move to 'Print as QR' (no SD item)
                 BUTTON_ENTER,  # Select 'Print as QR'
                 BUTTON_PAGE_PREV,  # decline print
                 BUTTON_ENTER,  # See qrcode and exit
@@ -615,7 +615,7 @@ def test_mnemonic_encrypted_qr(mocker, m5stickv, tdata):
                 BUTTON_ENTER,  # See QrCode and exit
                 BUTTON_ENTER,  # Select 'Return to QR Viewer'
                 BUTTON_ENTER,  # See QrCode and exit
-                *([BUTTON_PAGE] * 3),  # Move to 'Print as QR'
+                *([BUTTON_PAGE] * 2),  # Move to 'Print as QR' (no SD item)
                 BUTTON_ENTER,  # Select 'Print as QR'
                 BUTTON_PAGE_PREV,  # decline print
                 BUTTON_ENTER,  # See qrcode and exit
