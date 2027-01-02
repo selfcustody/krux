@@ -364,7 +364,7 @@ class MnemonicLoader(Page):
                     from embit.bip39 import mnemonic_from_bytes
 
                     words = mnemonic_from_bytes(data_bytes).split()
-                # SeedQR format, only digits, each group of 4 a word index
+                # SeedQR format
                 elif len(data_bytes) in (48, 96) and data_bytes.isdigit():
                     indexes = [
                         int(data_bytes[i : i + 4]) for i in range(0, len(data_bytes), 4)

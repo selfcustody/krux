@@ -1,6 +1,8 @@
 import pytest
 from tests.pages import create_ctx, assert_not_flashed
 
+ZOO_12_WORD_MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+
 # 32 byte KEF envelope (AES-GCM, 2,097,152 iterations), above the K210
 # hardware PBKDF2 limit, so deriving its key raises ValueError on device
 KEF_ENVELOPE_OVER_ITERATION_LIMIT = (
@@ -518,18 +520,10 @@ def test_load_24w_camera_qrcode_binary(m5stickv, mocker, mocker_printer):
 @pytest.mark.parametrize(
     "seed_qr",
     [
-        # last word index 2048 is past the end of the BIP39 wordlist
         "123417871814150815661375189403220156058119362048",
-        # 24 words, first word index 9999
         "999901391610171019391278098413310856127602420628160203911717091708861236056502660800183118111075",
-        # a SeedQR has only digits, "-001" would be read as the word "zoo"
         "11511022110004480756141011890284068506531045-001",
-        # text of SeedQR length that is not a SeedQR
         "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
-        # on device (MicroPython) int() parses bytes with base 0, so develop
-        # reads all of these as word indexes; CPython raises ValueError on the
-        # base prefixes and the leading "_", but also reads "1_23", " 123" and
-        # "+123" as 123
         "115110221100044807561410118902840685065310450x7f",
         "115110221100044807561410118902840685065310450o17",
         "115110221100044807561410118902840685065310450b11",
@@ -579,7 +573,7 @@ def test_load_12w_camera_qrcode_seedqr_last_index(m5stickv, mocker, mocker_print
 
     BTN_SEQUENCE = [BUTTON_ENTER, BUTTON_ENTER]
     QR_FORMAT = FORMAT_NONE
-    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
     ENCODED_MNEMONIC = "2047" * 11 + "0444"
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
@@ -1546,7 +1540,7 @@ def test_load_12w_from_tiny_seed(amigo, mocker, mocker_printer):
             BUTTON_ENTER,  # Load wallet
         ]
     )
-    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
     login = Login(ctx)
@@ -1668,7 +1662,7 @@ def test_customization_while_loading_wallet(amigo, mocker):
         + [BUTTON_ENTER]  # Confirm
     )
 
-    MNEMONIC = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    MNEMONIC = ZOO_12_WORD_MNEMONIC
 
     ctx = create_ctx(mocker, BTN_SEQUENCE)
     login = Login(ctx)
@@ -1685,7 +1679,7 @@ def test_generated_mnemonic_wallet_options_return_to_summary(amigo, mocker):
     from krux.pages.wallet_settings import PassphraseEditor, WalletSettings
     from krux.krux_settings import Settings
 
-    mnemonic = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    mnemonic = ZOO_12_WORD_MNEMONIC
     Settings().security.hide_mnemonic = True
 
     ctx = create_ctx(mocker, [])
@@ -1748,7 +1742,7 @@ def test_loaded_mnemonic_keeps_direct_wallet_actions(amigo, mocker):
     from krux.pages.login import Login
     from krux.krux_settings import Settings
 
-    mnemonic = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo daring"
+    mnemonic = ZOO_12_WORD_MNEMONIC
     Settings().security.hide_mnemonic = True
 
     ctx = create_ctx(mocker, [])
